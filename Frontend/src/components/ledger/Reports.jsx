@@ -12,8 +12,8 @@ import {
 
 const Reports = () => {
   const [lang, setLang] = useState('en');
-  const [activeTab, setActiveTab] = useState('sales'); // sales | products | top_buyers | udhar | cash
-  const [timeRange, setTimeRange] = useState('30days'); // 15days | 30days | 60days | 90days | 1month
+  const [activeTab, setActiveTab] = useState('sales');
+  const [timeRange, setTimeRange] = useState('30days');
   const navigate = useNavigate();
 
   const currentShop = {
@@ -22,7 +22,6 @@ const Reports = () => {
     ownerName: 'Ali Hamza'
   };
 
-  // 1. Time-Range Based Sales & Cash X-Y Axis Data
   const salesChartData = {
     '15days': [
       { day: 'Day 1', sales: 12000, cash: 9500, profit: 2400 },
@@ -67,7 +66,6 @@ const Reports = () => {
 
   const currentSummary = summaryStats[timeRange];
 
-  // 2. Product Sales & Stock X-Y Chart Data
   const productPerformanceData = [
     { name: 'Basmati Rice', sold: 240, remaining: 50, status: 'Fast' },
     { name: 'Dalda Oil 1L', sold: 195, remaining: 30, status: 'Fast' },
@@ -77,7 +75,6 @@ const Reports = () => {
     { name: 'Small Toothpaste', sold: 14, remaining: 48, status: 'Slow' },
   ];
 
-  // 3. Top 5 Buying Customers
   const topBuyingCustomers = [
     { rank: 1, name: 'Muhammad Ali', phone: '0300-1234567', orders: 28, spent: 85000 },
     { rank: 2, name: 'Usman Traders', phone: '0321-9876543', orders: 19, spent: 64000 },
@@ -86,7 +83,6 @@ const Reports = () => {
     { rank: 5, name: 'Tariq Mahmood', phone: '0312-9998877', orders: 10, spent: 29500 },
   ];
 
-  // 4. Top 5 Udhar Customers
   const topUdharCustomers = [
     { rank: 1, name: 'Usman Traders', phone: '0321-9876543', udhar: 12500, daysPending: '12 Days' },
     { rank: 2, name: 'Rashid General', phone: '0302-4445566', udhar: 8300, daysPending: '19 Days' },
@@ -95,7 +91,6 @@ const Reports = () => {
     { rank: 5, name: 'Nadeem Store', phone: '0315-7778899', udhar: 1500, daysPending: '3 Days' },
   ];
 
-  // 5. Cashier Performance & Detailed Audit Logs
   const cashierStats = [
     { name: 'Ali Hamza (Owner)', bills: 124, totalSales: 195000, cashCollected: 155000 },
     { name: 'Zain Abbas (Cashier)', bills: 90, totalSales: 115000, cashCollected: 85000 },
@@ -111,7 +106,6 @@ const Reports = () => {
 
   return (
     <div className="min-h-screen bg-gray-100 flex font-sans">
-      
       {/* Sidebar */}
       <aside className="w-64 bg-gradient-to-t from-[#038317] to-[#03a527] text-white flex flex-col justify-between p-5 shadow-2xl shrink-0 hidden md:flex">
         <div>
@@ -144,9 +138,7 @@ const Reports = () => {
               <span>Dashboard / <span className="noto-nastaliq-urdu text-xs">ڈیش بورڈ</span></span>
             </button>
 
-            <button
-              className="w-full flex items-center gap-3 px-4 py-3 rounded-xl font-semibold text-sm bg-white text-[#038317] shadow-md"
-            >
+            <button className="w-full flex items-center gap-3 px-4 py-3 rounded-xl font-semibold text-sm bg-white text-[#038317] shadow-md">
               <BarChart3 size={18} />
               <span>Reports / <span className="noto-nastaliq-urdu text-xs">رپورٹس</span></span>
             </button>
@@ -171,8 +163,6 @@ const Reports = () => {
 
       {/* Main Content */}
       <main className="flex-1 flex flex-col min-w-0 overflow-y-auto">
-        
-        {/* Top Header */}
         <header className="bg-white border-b border-gray-200 px-6 lg:px-10 py-4 flex items-center justify-between shadow-sm sticky top-0 z-10">
           <div>
             <div className="flex items-center gap-2.5">
@@ -194,8 +184,7 @@ const Reports = () => {
         </header>
 
         <div className="p-6 lg:p-10 space-y-6 max-w-7xl mx-auto w-full">
-          
-          {/* ================= 5 DEDICATED REPORT BUTTONS (TABS) ================= */}
+          {/* Tabs */}
           <div className="grid grid-cols-2 md:grid-cols-5 gap-3 bg-white p-3 rounded-3xl border border-gray-200 shadow-sm">
             {[
               { id: 'sales', title: 'Total Sales', ur: 'کل فروخت', icon: TrendingUp },
@@ -231,7 +220,7 @@ const Reports = () => {
             })}
           </div>
 
-          {/* ================= TIME FILTER BAR ================= */}
+          {/* Time Filter Bar */}
           {activeTab !== 'cash' && (
             <div className="bg-white px-6 py-3.5 rounded-2xl border border-gray-200 shadow-sm flex flex-wrap items-center justify-between gap-4">
               <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">
@@ -261,12 +250,9 @@ const Reports = () => {
             </div>
           )}
 
-          {/* ===================================================================== */}
-          {/* TAB 1: TOTAL SALES (X-Y LINE CHART + COLUMN CHART + FULL BREAKDOWN) */}
-          {/* ===================================================================== */}
+          {/* TAB 1: TOTAL SALES */}
           {activeTab === 'sales' && (
             <div className="space-y-6">
-              {/* Top 4 Deep Metric Cards */}
               <div className="grid grid-cols-1 md:grid-cols-4 gap-5">
                 <div className="bg-gradient-to-t from-[#038317] to-[#03a527] text-white p-5 rounded-3xl shadow-lg">
                   <p className="text-xs uppercase text-white/80 font-semibold">Total Revenue ({timeRange})</p>
@@ -292,9 +278,7 @@ const Reports = () => {
                 </div>
               </div>
 
-              {/* X-to-Y Axis Real Charts Grid */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                {/* Chart A: X-Y Line/Area Chart */}
                 <div className="bg-white p-6 rounded-3xl border border-gray-200 shadow-sm">
                   <h3 className="font-bold text-gray-800 text-base mb-1">Sales Growth Curve (X-Y Line Chart)</h3>
                   <p className="text-xs text-gray-500 mb-4">X-Axis: Time Period • Y-Axis: Amount (Rs.)</p>
@@ -319,7 +303,6 @@ const Reports = () => {
                   </div>
                 </div>
 
-                {/* Chart B: X-Y Column Chart (Sales vs Cash) */}
                 <div className="bg-white p-6 rounded-3xl border border-gray-200 shadow-sm">
                   <h3 className="font-bold text-gray-800 text-base mb-1">Total Sales vs Cash Collected (Column Chart)</h3>
                   <p className="text-xs text-gray-500 mb-4">Comparison between billed amount and actual cash in hand</p>
@@ -341,9 +324,7 @@ const Reports = () => {
             </div>
           )}
 
-          {/* ===================================================================== */}
-          {/* TAB 2: ITEMS & STOCK (KITNEY SALE HUWEY, KITNEY REH GAYE, FAST/SLOW)  */}
-          {/* ===================================================================== */}
+          {/* TAB 2: ITEMS & STOCK */}
           {activeTab === 'products' && (
             <div className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
@@ -364,7 +345,6 @@ const Reports = () => {
                 </div>
               </div>
 
-              {/* Product Sold vs Remaining Column Chart */}
               <div className="bg-white p-6 rounded-3xl border border-gray-200 shadow-sm">
                 <h3 className="font-bold text-gray-800 text-base mb-1">Product Velocity: Sold vs Remaining Stock</h3>
                 <p className="text-xs text-gray-500 mb-4">Kaunse items zyada sale hotey hain aur kaunse slow hain</p>
@@ -383,7 +363,6 @@ const Reports = () => {
                 </div>
               </div>
 
-              {/* Detailed Table */}
               <div className="bg-white rounded-3xl border border-gray-200 shadow-sm overflow-hidden">
                 <table className="w-full text-left border-collapse">
                   <thead>
@@ -416,9 +395,7 @@ const Reports = () => {
             </div>
           )}
 
-          {/* ===================================================================== */}
-          {/* TAB 3: TOP 5 BUYING CUSTOMERS (DEDICATED CHART + TABLE)               */}
-          {/* ===================================================================== */}
+          {/* TAB 3: TOP 5 BUYING CUSTOMERS */}
           {activeTab === 'top_buyers' && (
             <div className="space-y-6">
               <div className="bg-white p-6 rounded-3xl border border-gray-200 shadow-sm">
@@ -464,9 +441,7 @@ const Reports = () => {
             </div>
           )}
 
-          {/* ===================================================================== */}
-          {/* TAB 4: TOP 5 UDHAR CUSTOMERS (DEDICATED CHART + KHATA RISK)           */}
-          {/* ===================================================================== */}
+          {/* TAB 4: TOP 5 UDHAR CUSTOMERS */}
           {activeTab === 'udhar' && (
             <div className="space-y-6">
               <div className="bg-white p-6 rounded-3xl border border-gray-200 shadow-sm">
@@ -512,12 +487,9 @@ const Reports = () => {
             </div>
           )}
 
-          {/* ===================================================================== */}
-          {/* TAB 5: CASH & STAFF ACCOUNTABILITY (AUDIT LOG & TIME TRACKING)       */}
-          {/* ===================================================================== */}
+          {/* TAB 5: CASH & STAFF */}
           {activeTab === 'cash' && (
             <div className="space-y-6">
-              {/* Cashier Summary Cards */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {cashierStats.map((st, idx) => (
                   <div key={idx} className="bg-white p-6 rounded-3xl border border-gray-200 shadow-sm space-y-3">
@@ -541,7 +513,6 @@ const Reports = () => {
                 ))}
               </div>
 
-              {/* Real-time Activity Audit Trail Table */}
               <div className="bg-white rounded-3xl border border-gray-200 shadow-sm overflow-hidden">
                 <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
                   <div>

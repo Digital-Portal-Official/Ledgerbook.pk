@@ -1,185 +1,380 @@
-import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
-import { BookOpen, User, Store, Globe } from 'lucide-react';
+import { useState } from "react";
+import { Link } from "react-router-dom";
+
+import { useLanguage } from "../../context/languageContext";
+
+import { Store, UserRound, Globe, ArrowRight, ArrowLeft } from "lucide-react";
 
 const Signup = () => {
-  const [role, setRole] = useState('Dukandaar'); // Dukandaar, Staff, Customer
-  const [formData, setFormData] = useState({
-    name: '',
-    businessName: '',
-    phone: '',
-    pin: '',
-    confirmPin: ''
-  });
-  const [lang, setLang] = useState('en'); // en / ur
-  const navigate = useNavigate();
+  const { isUrdu, toggleLanguage } = useLanguage();
 
-  const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
-  };
+  const [activeCard, setActiveCard] = useState(null);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (formData.pin !== formData.confirmPin) {
-      alert('PINs do not match! / پن آپس میں match nahi ho rahe');
-      return;
-    }
+  const isHovering = activeCard !== null;
 
-    console.log('Signup Data:', { role, ...formData });
-    alert('Signup Successful! / اکاؤنٹ بن گیا');
-    navigate('/login');
-  };
+  const fontClass = isUrdu
+    ? "font-['Noto_Nastaliq_Urdu']"
+    : "font-['Montserrat']";
+
+  const accountCards = [
+    {
+      id: "business",
+      title: isUrdu ? "دکاندار" : "Business Holder",
+      description: isUrdu
+        ? "اپنی دکان رجسٹر کریں اور کاروبار کا حساب کتاب سنبھالیں۔"
+        : "Register your shop and manage your records easily.",
+      path: "/bussiness-signup",
+      Icon: Store,
+    },
+    {
+      id: "customer",
+      title: isUrdu ? "کسٹمر" : "Customer",
+      description: isUrdu
+        ? "اپنا کسٹمر اکاؤنٹ بنائیں اور دکانوں سے منسلک ہوں۔"
+        : "Create your customer account and connect with your shops.",
+      path: "/customer-signup",
+      Icon: UserRound,
+    },
+  ];
 
   return (
-    <div className="min-h-screen bg-gray-100 flex flex-col items-center justify-center p-4">
-      {/* Top Language Toggle */}
-      <div className="absolute top-4 right-4 flex items-center  gap-1 bg-white hover:bg-gradient-to-t from-[#038317] transition-all duration-300 ease-in-out to-[#03a527] px-3 py-1.5 rounded-full shadow-sm cursor-pointer text-sm font-medium text-[#038317] hover:text-white transition-all duration-200 ease-in-out"
-        onClick={() => setLang(lang === 'en' ? 'ur' : 'en')}>
+    <main
+      dir={isUrdu ? "rtl" : "ltr"}
+      className={`
+        signup-page relative min-h-screen w-full
+        bg-white
+        flex items-center justify-center
+        px-4 py-16 sm:px-6 sm:py-12
+        transition-colors duration-700 ease-in-out
+        ${fontClass}
+      `}
+    >
+      {/* Full Page Green Gradient Background */}
+      <div
+        className={`
+          pointer-events-none absolute inset-0
+          bg-gradient-to-t from-[#038317] to-[#03a527]
+          transition-opacity duration-700 ease-in-out
+          ${isHovering ? "opacity-100" : "opacity-0"}
+        `}
+      />
+
+      {/* Language Toggle */}
+      <button
+        type="button"
+        onClick={toggleLanguage}
+        className={`
+          absolute top-4
+          ${isUrdu ? "left-4" : "right-4"}
+          z-30
+          inline-flex items-center justify-center gap-2
+          min-h-10 px-4 py-2 rounded-full
+          bg-gradient-to-t from-[#038317] to-[#03a527]
+          text-white shadow-sm
+          hover:bg-none hover:bg-white
+          hover:text-[#038317]
+          hover:shadow-md
+          hover:-translate-y-0.5
+          transition-all duration-500 ease-in-out
+          focus-visible:outline-none
+          focus-visible:ring-2 focus-visible:ring-[#03a527]
+        `}
+      >
         <Globe size={16} />
-        <span className="pl-2 pb-2" >{lang === 'en' ? 'اردو / English' : 'English / اردو'}</span>
-      </div>
+        <span className="text-xs sm:text-sm font-bold">
+          {isUrdu ? "English" : "اردو"}
+        </span>
+      </button>
 
-      {/* Logo & Header */}
-      <div className="text-center mb-6">
-        <div className="w-20 h-20 bg-gradient-to-t from-[#038317] to-[#03a527] rounded-full flex items-center justify-center mx-auto shadow-lg ">
-          <BookOpen className="text-white w-10 h-10" />
+      {/* Main Container */}
+      <section
+        className={`
+          signup-container relative z-10
+          w-full max-w-[820px] mx-auto
+          overflow-hidden
+          rounded-2xl sm:rounded-3xl
+          px-4 py-7
+          sm:px-8 sm:py-9
+          md:px-12 md:py-10
+          lg:px-16
+          shadow-xl
+          transition-shadow duration-700 ease-in-out
+          ${
+            isHovering
+              ? "shadow-2xl shadow-green-950/25"
+              : "shadow-green-900/10"
+          }
+        `}
+      >
+        {/* Main Container Background Layers */}
+        <div className="absolute inset-0 -z-0 overflow-hidden rounded-2xl sm:rounded-3xl">
+          {/* Green Gradient */}
+          <div
+            className={`
+              absolute inset-0
+              bg-gradient-to-t from-[#038317] to-[#03a527]
+              transition-opacity duration-700 ease-in-out
+              ${isHovering ? "opacity-0" : "opacity-100"}
+            `}
+          />
+
+          {/* White Background */}
+          <div
+            className={`
+              absolute inset-0 bg-white
+              transition-opacity duration-700 ease-in-out
+              ${isHovering ? "opacity-100" : "opacity-0"}
+            `}
+          />
         </div>
-        <h1 className="text-[1.5rem] font-bold text-[#038317] ">LedgerBook</h1>
-      </div>
 
-      {/* Main Card */}
-      <div className="bg-gradient-to-t from-[#038317] to-[#03a527] w-full max-w-md rounded-3xl p-6 shadow-2xl text-white">
-
-        {/* Role Selector Tabs */}
-        <div className="mb-6">
-          <label className="block text-xs uppercase tracking-wider text-white/90 mb-2 font-semibold">
-            {lang === 'en' ? 'Select Role / کردار منتخب کریں' : 'کردار منتخب کریں (Select Role)'}
-          </label>
-          <div className="grid grid-cols-3 gap-2 bg-white p-1.5 rounded-xl border border-emerald-600">
-            {['Dukandaar', 'Staff', 'Customer'].map((r) => (
-              <button
-                type="button"
-                key={r}
-                onClick={() => setRole(r)}
-                className={`pt-1 pb-2.5 text-xs font-bold rounded-lg transition-all duration-200 border ${role === r
-                    ? 'bg-[#038317] text-white border-[#038317] shadow-md'
-                    : 'bg-white text-gray-500 border-gray-200 shadow-[0_2px_6px_rgba(0,0,0,0.25)] hover:bg-emerald-50 hover:border-[#038317]/50 hover:text-gray-700'
-                  }`}
-              >
-                {r}
-              </button>
-
-            ))}
-          </div>
-        </div>
-
-        {/* Signup Form */}
-        <form onSubmit={handleSubmit} className="space-y-4">
-
-          {/* Full Name */}
-          <div>
-            <label className="block text-xs text-white/90 mb-2">Full Name / پورا نام</label>
-            <div className="relative">
-              <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
-                <User size={18} />
-              </span>
-              <input
-                type="text"
-                name="name"
-                required
-                placeholder="e.g. Ali Hamza"
-                value={formData.name}
-                onChange={handleChange}
-                className="w-full pl-10 pr-4 py-2.5 bg-white text-gray-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-400 text-sm"
-              />
-            </div>
-          </div>
-
-          {/* Business Name (Only for Dukandaar) */}
-          {role === 'Dukandaar' && (
-            <div>
-              <label className="block text-xs text-white/90 mb-2">Business Name / کاروبار کا نام</label>
-              <div className="relative">
-                <span className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
-                  <Store size={18} />
-                </span>
-                <input
-                  type="text"
-                  name="businessName"
-                  required
-                  placeholder="e.g. Al-Madina Store"
-                  value={formData.businessName}
-                  onChange={handleChange}
-                  className="w-full pl-10 pr-4 py-2.5 bg-white text-gray-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-400 text-sm"
-                />
-              </div>
-            </div>
-          )}
-
-          {/* Phone Number */}
-          <div>
-            <label className="block text-xs text-white/90 mb-2">Mobile Number / موبائل نمبر</label>
-            <input
-              type="tel"
-              name="phone"
-              required
-              placeholder="03XXXXXXXXX"
-              value={formData.phone}
-              onChange={handleChange}
-              className="w-full px-4 py-2.5 bg-white text-gray-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-400 text-sm"
-            />
-          </div>
-
-          {/* Create PIN */}
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs text-white/90 mb-2">4-Digit PIN</label>
-              <input
-                type="password"
-                name="pin"
-                maxLength="4"
-                required
-                placeholder="****"
-                value={formData.pin}
-                onChange={handleChange}
-                className="w-full px-4 py-2.5 bg-white text-gray-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-400 text-sm tracking-widest text-center"
-              />
-            </div>
-            <div>
-              <label className="block text-xs text-white/90 mb-2">Confirm PIN</label>
-              <input
-                type="password"
-                name="confirmPin"
-                maxLength="4"
-                required
-                placeholder="****"
-                value={formData.confirmPin}
-                onChange={handleChange}
-                className="w-full px-4 py-2.5 bg-white text-gray-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-400 text-sm tracking-widest text-center"
-              />
-            </div>
-          </div>
-
-          {/* Submit Button */}
-          <div className="pt-2">
-            <button
-              type="submit"
-              className="w-full  pt-2 pb-3 bg-white text-[#03a527] hover:text-white transition-all duration-300 ease-in-out font-bold rounded-xl shadow-lg hover:bg-[#03a527]/90 transition-all text-center"
+        {/* Container Content */}
+        <div className="relative z-10">
+          {/* Header */}
+          <div
+            className={`
+              w-full mb-6 sm:mb-7
+              transition-colors duration-700 ease-in-out
+              ${isUrdu ? "text-right" : "text-left"}
+            `}
+          >
+            <h1
+              className={`
+                main-heading
+                text-xl sm:text-2xl md:text-3xl
+                font-bold
+                transition-colors duration-700 ease-in-out
+                ${isHovering ? "text-[#038317]" : "text-white"}
+              `}
             >
-              Signup / رجسٹر کریں
-            </button>
+              {isUrdu ? "اپنا اکاؤنٹ بنائیں" : "Create Your Account"}
+            </h1>
+
+            <p
+              className={`
+                main-subtitle
+                text-sm sm:text-base md:text-lg
+                mt-2
+                transition-colors duration-700 ease-in-out
+                ${isHovering ? "text-[#038317]" : "text-white/95"}
+              `}
+            >
+              {isUrdu
+                ? "آپ LedgerBook کو کیسے استعمال کرنا چاہتے ہیں؟"
+                : "How would you like to use LedgerBook?"}
+            </p>
           </div>
-        </form>
 
-        {/* Footer Link to Login */}
-        <div className="text-center mt-4 text-xs text-white/80">
-          Already have an account?{' '}
-          <Link to="/login" className="pl-2 underline font-bold text-white hover:text-white/90">
-            Login here</Link>
+          {/* Account Cards */}
+          <div
+            className="
+              grid grid-cols-1 sm:grid-cols-2
+              gap-4 sm:gap-5 md:gap-6
+              items-stretch
+            "
+          >
+            {accountCards.map(({ id, title, description, path, Icon }) => {
+              const isActive = activeCard === id;
+
+              return (
+                <Link
+                  key={id}
+                  to={path}
+                  onMouseEnter={() => setActiveCard(id)}
+                  onMouseLeave={() => setActiveCard(null)}
+                  onFocus={() => setActiveCard(id)}
+                  onBlur={() => setActiveCard(null)}
+                  className="
+                    account-card group relative isolate overflow-hidden
+                    w-full min-w-0
+                    min-h-[240px] sm:min-h-[250px]
+                    flex flex-col
+                    items-center justify-center
+                    text-center
+                    rounded-xl sm:rounded-2xl
+                    px-4 py-6 sm:px-5
+                    shadow-sm
+                    transform-gpu
+                    hover:shadow-xl
+                    hover:shadow-green-950/15
+                    hover:-translate-y-1
+                    transition-all duration-700 ease-in-out
+                    focus-visible:outline-none
+                    focus-visible:ring-4
+                    focus-visible:ring-[#03a527]/40
+                  "
+                >
+                  {/* Card Background Layers */}
+                  <div className="pointer-events-none absolute inset-0 -z-10">
+                    {/* White Background */}
+                    <div
+                      className={`
+                        absolute inset-0 bg-white
+                        transition-opacity duration-700 ease-in-out
+                        ${isActive ? "opacity-0" : "opacity-100"}
+                      `}
+                    />
+
+                    {/* Green Gradient */}
+                    <div
+                      className={`
+                        absolute inset-0
+                        bg-gradient-to-t from-[#038317] to-[#03a527]
+                        transition-opacity duration-700 ease-in-out
+                        ${isActive ? "opacity-100" : "opacity-0"}
+                      `}
+                    />
+                  </div>
+
+                  {/* Card Content */}
+                  <div
+                    className="
+                    w-full flex flex-col
+                    items-center justify-center
+                    text-center
+                  "
+                  >
+                    {/* Icon Circle */}
+                    <div
+                      className={`
+                        w-16 h-16 shrink-0
+                        rounded-full
+                        flex items-center justify-center
+                        border-2
+                        transform-gpu
+                        transition-all duration-700 ease-in-out
+                        ${
+                          isActive
+                            ? "border-white bg-transparent text-white scale-105"
+                            : "border-[#03a527] bg-white text-[#038317]"
+                        }
+                      `}
+                    >
+                      <Icon size={30} strokeWidth={1.9} />
+                    </div>
+
+                    {/* Title */}
+                    <h2
+                      dir="auto"
+                      style={{ textAlign: "center" }}
+                      className={`
+                     w-full
+                     flex items-center justify-center
+                     text-center
+                     text-base sm:text-lg md:text-xl
+                     font-bold mt-3
+                     transform-gpu
+                     transition-colors duration-700 ease-in-out
+                     ${isActive ? "text-white" : "text-[#3D3D3D]"}
+                     ${
+                       isUrdu
+                         ? 'leading-[2.8] py-1 font-["Noto_Nastaliq_Urdu"]'
+                         : 'leading-snug font-["Montserrat"]'
+                     }
+                            `}
+                    >
+                      {title}
+                    </h2>
+
+                    {/* Description */}
+                    <p
+                      dir="auto"
+                      style={{ textAlign: "center" }}
+                      className={`
+                      w-full max-w-[250px]
+                      mx-auto
+                      text-center
+                      text-xs sm:text-sm
+                      mt-2
+                      transition-colors duration-700 ease-in-out
+                      ${isActive ? "text-white/95" : "text-gray-600"}
+                      ${
+                       isUrdu
+                          ? 'leading-[2.8] py-1 font-["Noto_Nastaliq_Urdu"]'
+                          : 'leading-relaxed font-["Montserrat"]'
+                                      }
+                                        `}
+                    >
+                      {description}
+                    </p>
+                  </div>
+
+                  {/* Register Button */}
+                  <div className="w-full flex justify-center mt-auto pt-5">
+                    <span
+                      className={`
+                        w-full max-w-[175px]
+                        min-h-10 px-3
+                        inline-flex items-center justify-center gap-2
+                        rounded-lg
+                        text-xs sm:text-sm font-bold
+                        shadow-sm
+                        transform-gpu
+                        transition-all duration-700 ease-in-out
+                        ${
+                          isActive
+                            ? "bg-white text-[#038317] shadow-md"
+                            : "bg-gradient-to-t from-[#038317] to-[#03a527] text-white"
+                        }
+                      `}
+                    >
+                      {isUrdu ? "ابھی رجسٹر کریں" : "Register Now"}
+
+                      {isUrdu ? (
+                        <ArrowLeft size={14} />
+                      ) : (
+                        <ArrowRight size={14} />
+                      )}
+                    </span>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+
+          {/* Login Section */}
+          <div className="mt-6 sm:mt-7 flex flex-col items-center">
+            <Link
+              to="/login"
+              className={`
+                w-full max-w-[205px]
+                min-h-10 px-4
+                inline-flex items-center justify-center
+                rounded-lg
+                text-sm font-bold
+                shadow-sm
+                transform-gpu
+                transition-all duration-700 ease-in-out
+                hover:shadow-md
+                hover:-translate-y-0.5
+                focus-visible:outline-none
+                focus-visible:ring-4
+                focus-visible:ring-[#03a527]/40
+                ${
+                  isHovering
+                    ? "bg-gradient-to-t from-[#038317] to-[#03a527] text-white"
+                    : "bg-white text-[#038317]"
+                }
+              `}
+            >
+              {isUrdu ? "لاگ ان کریں" : "Login"}
+            </Link>
+
+            <p
+              className={`
+                login-caption
+                text-xs sm:text-sm mt-3
+                transition-colors duration-700 ease-in-out
+                ${isHovering ? "text-[#038317]" : "text-white"}
+                ${isUrdu ? "leading-[2.5]" : ""}
+              `}
+            >
+              {isUrdu ? "پہلے سے اکاؤنٹ موجود ہے؟" : "Already have an Account?"}
+            </p>
+          </div>
         </div>
-
-      </div>
-    </div>
+      </section>
+    </main>
   );
 };
 

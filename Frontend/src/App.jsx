@@ -5,16 +5,22 @@ import Login from './pages/auth/Login';
 import OwnerDashboard from './components/dashboared/OwnerDashboared';
 import CustomerDashboard from './components/dashboared/CustomerDashboared';
 import StaffDashboared from './components/dashboared/StaffDashboared';
+import BussinessSignup from './pages/auth/BussinessSignup';
+import CustomerSignup from './pages/auth/CustomerSignup';
+import CustomerConnect from "./pages/auth/CustomerConnect";
 import Reports from './components/ledger/Reports';
 import Home from './pages/Home';
 
+
 function App() {
   return (
-    <Router>
       <Routes>
         {/* By default Signup page open hoga */}
-        <Route path="/" element={<Navigate to="/signup" />} />
+        <Route path="/" element={<Navigate to="/Home" />} />
         <Route path="/signup" element={<Signup />} />
+        <Route path="/customer-signup" element={<CustomerSignup/>} />
+        <Route path="/bussiness-signup" element={<BussinessSignup />} />
+        <Route path="/customer-connect" element={<CustomerConnect />} />
         <Route path="/login" element={<Login />} />
         <Route path="/owner" element={<OwnerDashboard />} />
         <Route path="/customer" element={<CustomerDashboard />} />
@@ -22,7 +28,6 @@ function App() {
         <Route path="/home" element = {<Home />} />
         <Route path="/reports" element = {<Reports />} />
       </Routes>
-    </Router>
   );
 }
 

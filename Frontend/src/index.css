@@ -1,23 +1,38 @@
+
 @import "tailwindcss";
 
-.noto-nastaliq-urdu {
-  font-family: "Noto Nastaliq Urdu", serif;
-  font-optical-sizing: auto;
-  font-weight: 400; 
-  font-style: normal;
-  line-height: 2.2 !important; 
+/* Common styling */
+* {
+  box-sizing: border-box;
 }
 
-/* 1. Sirf Urdu Characters (Unicode Range) ke liye Noto Nastaliq Urdu set karein */
-@font-face {
-  font-family: 'AutoUrduFont';
-  src: local('Noto Nastaliq Urdu');
-  unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFF;
+/* ENGLISH MODE */
+html:not(.urdu-mode) body,
+html:not(.urdu-mode) #root,
+html:not(.urdu-mode) #root * {
+  font-family: "Montserrat", sans-serif;
+  direction: ltr;
+  text-align: left;
 }
 
-/* 2. Poore project (body) par default font stack laga dein */
-@layer base {
-  body {
-    font-family: 'AutoUrduFont', 'Noto Nastaliq Urdu', system-ui, -apple-system, sans-serif;
-  }
+/* URDU MODE */
+html.urdu-mode body,
+html.urdu-mode #root,
+html.urdu-mode #root * {
+  font-family: "Noto Nastaliq Urdu", serif !important;
+  direction: rtl;
+  text-align: right;
+  line-height: 2.2;
+}
+
+/* English: Sidebar left */
+html:not(.urdu-mode) .app-layout {
+  display: flex;
+  flex-direction: row;
+}
+
+/* Urdu: Sidebar right */
+html.urdu-mode .app-layout {
+  display: flex;
+  flex-direction: row-reverse;
 }
