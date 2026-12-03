@@ -7,7 +7,7 @@ import {
   LogOut, Globe, CheckCircle2, Printer, Users, Search
 } from 'lucide-react';
 
-const API_URL = 'http://localhost:5000/api';
+const API_URL = "https://ledgerbook-pk.onrender.com/api";
 
 const StaffDashboard = () => {
   const [lang, setLang] = useState('en');

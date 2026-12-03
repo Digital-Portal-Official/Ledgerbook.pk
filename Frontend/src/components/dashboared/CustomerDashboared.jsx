@@ -12,7 +12,7 @@ import {
   Clock
 } from 'lucide-react';
 
-const API_URL = 'http://localhost:5000/api';
+const API_URL = "https://ledgerbook-pk.onrender.com/api";
 
 const CustomerDashboard = () => {
   const [lang, setLang] = useState('en');
