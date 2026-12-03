@@ -17,6 +17,9 @@ const CustomerSignup = () => {
   const navigate = useNavigate();
   const { isUrdu, toggleLanguage } = useLanguage();
 
+  // Registration loading state
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
@@ -83,8 +86,16 @@ const CustomerSignup = () => {
     }));
   };
 
-  const handleSubmit = (e) => {
+  // Customer Registration API
+  const handleSubmit = async (e) => {
     e.preventDefault();
+
+    if (isSubmitting) return;
+
+    if (!formData.fullName.trim()) {
+      alert(isUrdu ? 'اپنا پورا نام درج کریں۔' : 'Please enter your full name.');
+      return;
+    }
 
     if (!/^03\d{9}$/.test(formData.phone)) {
       alert(
@@ -116,11 +127,50 @@ const CustomerSignup = () => {
       return;
     }
 
-    alert(
-      isUrdu
-        ? 'کسٹمر سائن اپ فارم تیار ہے۔ اکاؤنٹ بنانے کی سہولت اگلے مرحلے میں شامل ہوگی۔'
-        : 'Customer signup form is ready. Account creation will be connected in the next step.'
-    );
+    try {
+      setIsSubmitting(true);
+
+      const response = await fetch(
+        'http://localhost:5000/api/auth/register',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            fullName: formData.fullName.trim(),
+            mobile: '+92' + formData.phone.slice(1),
+            password: formData.password,
+            confirmPassword: formData.confirmPassword,
+            role: 'Customer'
+          })
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.message || 'Customer registration failed.'
+        );
+      }
+
+      alert(
+        isUrdu
+          ? 'آپ کا کسٹمر اکاؤنٹ کامیابی سے بن گیا ہے۔ اب لاگ ان کریں۔'
+          : 'Customer account created successfully! Please login.'
+      );
+
+      navigate('/login');
+
+    } catch (error) {
+      alert(
+        error.message || 'Something went wrong. Please try again.'
+      );
+
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -368,10 +418,17 @@ const CustomerSignup = () => {
           <div className="pt-2">
             <button
               type="submit"
-              className="w-full min-h-12 flex items-center justify-center gap-2 py-3 px-4 bg-white text-[#038317] hover:text-white transition-all duration-300 font-extrabold rounded-xl shadow-lg hover:bg-[#03a527]/90 text-sm tracking-wide"
+              disabled={isSubmitting}
+              className="w-full min-h-12 flex items-center justify-center gap-2 py-3 px-4 bg-white text-[#038317] hover:text-white transition-all duration-300 font-extrabold rounded-xl shadow-lg hover:bg-[#03a527]/90 text-sm tracking-wide disabled:opacity-60 disabled:cursor-not-allowed"
             >
               <span className={isUrdu ? 'leading-[2.5]' : ''}>
-                {isUrdu ? 'کسٹمر اکاؤنٹ بنائیں' : 'Create Customer Account'}
+                {isSubmitting
+                  ? isUrdu
+                    ? 'اکاؤنٹ بنایا جا رہا ہے...'
+                    : 'Creating Account...'
+                  : isUrdu
+                    ? 'کسٹمر اکاؤنٹ بنائیں'
+                    : 'Create Customer Account'}
               </span>
             </button>
           </div>

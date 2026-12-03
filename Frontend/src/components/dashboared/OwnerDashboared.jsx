@@ -1,81 +1,186 @@
-import axios from 'axios';
-import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-const API_URL = 'http://localhost:5000/api';
-import { 
-  Store, Users, FileText, ArrowUpRight, ArrowDownLeft, 
-  Plus, Search, LogOut, Wallet, LayoutDashboard, Globe, 
-  Package, ShoppingCart, Barcode, Trash2, CheckCircle2, ShieldCheck, BarChart3 
-} from 'lucide-react';
+import axios from "axios";
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+const API_URL = "http://localhost:5000/api";
+import {
+  Store,
+  Users,
+  FileText,
+  ArrowUpRight,
+  ArrowDownLeft,
+  Plus,
+  Search,
+  LogOut,
+  Wallet,
+  LayoutDashboard,
+  Globe,
+  Package,
+  ShoppingCart,
+  Barcode,
+  Trash2,
+  CheckCircle2,
+  ShieldCheck,
+  BarChart3,
+} from "lucide-react";
 
 const OwnerDashboared = () => {
-  const [lang, setLang] = useState('en');
-  const [activeTab, setActiveTab] = useState('products');
+  const [lang, setLang] = useState("en");
+  const [activeTab, setActiveTab] = useState("products");
   const navigate = useNavigate();
 
-  const loggedInUser = JSON.parse(localStorage.getItem('user') || 'null');
+  const loggedInUser = JSON.parse(localStorage.getItem("user") || "null");
+  const token = localStorage.getItem("token");
 
-const currentShop = {
-  shopId: loggedInUser?.shopId || 'SHOP-101',
-  shopName: loggedInUser?.businessName || 'Grocery Hub',
-  ownerName: loggedInUser?.name || 'Owner'
-};
+  const currentShop = {
+    shopId: loggedInUser?.shopId || "",
+    shopName: loggedInUser?.businessName || loggedInUser?.shopName || "My Shop",
+    ownerName: loggedInUser?.fullName || loggedInUser?.name || "Owner",
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    navigate("/login");
+  };
 
   const [products, setProducts] = useState([
-    { id: 1, code: '1001', name: 'Basmati Rice (Super)', unit: 'Kg', stock: 50, price: 320, shopId: 'SHOP-101' },
-    { id: 2, code: '1002', name: 'Cooking Oil (Dalda 1L)', unit: 'Pack', stock: 30, price: 540, shopId: 'SHOP-101' },
-    { id: 3, code: '1003', name: 'Sugar (Cheeni)', unit: 'Kg', stock: 80, price: 155, shopId: 'SHOP-101' },
-    { id: 4, code: '1004', name: 'Tea Patti (Tapal 250g)', unit: 'Gram', stock: 25, price: 480, shopId: 'SHOP-101' },
+    {
+      id: 1,
+      code: "1001",
+      name: "Basmati Rice (Super)",
+      unit: "Kg",
+      stock: 50,
+      price: 320,
+      shopId: "SHOP-101",
+    },
+    {
+      id: 2,
+      code: "1002",
+      name: "Cooking Oil (Dalda 1L)",
+      unit: "Pack",
+      stock: 30,
+      price: 540,
+      shopId: "SHOP-101",
+    },
+    {
+      id: 3,
+      code: "1003",
+      name: "Sugar (Cheeni)",
+      unit: "Kg",
+      stock: 80,
+      price: 155,
+      shopId: "SHOP-101",
+    },
+    {
+      id: 4,
+      code: "1004",
+      name: "Tea Patti (Tapal 250g)",
+      unit: "Gram",
+      stock: 25,
+      price: 480,
+      shopId: "SHOP-101",
+    },
   ]);
 
   const [newProduct, setNewProduct] = useState({
-    code: '', name: '', unit: 'Piece', stock: '', price: ''
+    code: "",
+    name: "",
+    unit: "Piece",
+    stock: "",
+    price: "",
   });
 
-  const [scanCode, setScanCode] = useState('');
+  const [scanCode, setScanCode] = useState("");
   const [billCart, setBillCart] = useState([]);
-  const [selectedCustomerId, setSelectedCustomerId] = useState('walk-in');
-  const [paymentMode, setPaymentMode] = useState('cash');
+  const [selectedCustomerId, setSelectedCustomerId] = useState("walk-in");
+  const [paymentMode, setPaymentMode] = useState("cash");
 
   const [customers, setCustomers] = useState([
-    { id: 1, name: 'Muhammad Ali', phone: '03001234567', type: 'give', amount: 4500, date: 'Today, 2:15 PM', shopId: 'SHOP-101' },
-    { id: 2, name: 'Usman Traders', phone: '03219876543', type: 'get', amount: 12500, date: 'Yesterday, 4:30 PM', shopId: 'SHOP-101' },
-    { id: 3, name: 'Bilal Ahmed', phone: '03335557788', type: 'settled', amount: 0, date: '12 May, 11:00 AM', shopId: 'SHOP-101' },
+    {
+      id: 1,
+      name: "Muhammad Ali",
+      phone: "03001234567",
+      type: "give",
+      amount: 4500,
+      date: "Today, 2:15 PM",
+      shopId: "SHOP-101",
+    },
+    {
+      id: 2,
+      name: "Usman Traders",
+      phone: "03219876543",
+      type: "get",
+      amount: 12500,
+      date: "Yesterday, 4:30 PM",
+      shopId: "SHOP-101",
+    },
+    {
+      id: 3,
+      name: "Bilal Ahmed",
+      phone: "03335557788",
+      type: "settled",
+      amount: 0,
+      date: "12 May, 11:00 AM",
+      shopId: "SHOP-101",
+    },
   ]);
-  const [newCustomer, setNewCustomer] = useState({ name: '', phone: '' });
+  const [newCustomer, setNewCustomer] = useState({ name: "", phone: "" });
 
- const [staffList, setStaffList] = useState([]);
+  const [staffList, setStaffList] = useState([]);
 
- useEffect(() => {
-  const fetchStaff = async () => {
-    try {
-      const response = await axios.get(
-        `http://localhost:5000/api/staff/${currentShop.shopId}`
-      );
+  useEffect(() => {
+    const fetchStaff = async () => {
+      if (!token || !currentShop.shopId) {
+        navigate("/login");
+        return;
+      }
 
-      setStaffList(
-        response.data.map((staff) => ({
-          ...staff,
-          id: staff._id
-        }))
-      );
-    } catch (error) {
-      console.error('Staff loading error:', error);
-    }
-  };
+      try {
+        const response = await axios.get(
+          `${API_URL}/staff/${currentShop.shopId}`,
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          },
+        );
 
-  fetchStaff();
-}, [currentShop.shopId]);
+        setStaffList(
+          response.data.staff.map((staff) => ({
+            ...staff,
+            id: staff._id,
+          })),
+        );
+      } catch (error) {
+        console.error("Staff loading error:", error);
+        alert(error.response?.data?.message || "Staff list load nahi ho saki.");
+      }
+    };
 
-  const [newStaff, setNewStaff] = useState({ name: '', phone: '', role: 'Cashier', pin: '' });
+    fetchStaff();
+  }, [currentShop.shopId, token, navigate]);
+
+  const [newStaff, setNewStaff] = useState({
+    name: "",
+    phone: "",
+    password: "",
+  });
 
   const handleAddProduct = (e) => {
     e.preventDefault();
-    if (!newProduct.code || !newProduct.name || !newProduct.price || !newProduct.stock) return;
+    if (
+      !newProduct.code ||
+      !newProduct.name ||
+      !newProduct.price ||
+      !newProduct.stock
+    )
+      return;
 
     const duplicate = products.find((p) => p.code === newProduct.code.trim());
     if (duplicate) {
-      alert(`Code "${newProduct.code}" pehle se "${duplicate.name}" ke liye mojood hai!`);
+      alert(
+        `Code "${newProduct.code}" pehle se "${duplicate.name}" ke liye mojood hai!`,
+      );
       return;
     }
 
@@ -86,136 +191,205 @@ const currentShop = {
       unit: newProduct.unit,
       stock: Number(newProduct.stock),
       price: Number(newProduct.price),
-      shopId: currentShop.shopId
+      shopId: currentShop.shopId,
     };
 
     setProducts([item, ...products]);
-    setNewProduct({ code: '', name: '', unit: 'Piece', stock: '', price: '' });
+    setNewProduct({ code: "", name: "", unit: "Piece", stock: "", price: "" });
   };
 
   const handleScanOrAddCode = (e) => {
     e.preventDefault();
     if (!scanCode.trim()) return;
 
-    const found = products.find((p) => p.code.toLowerCase() === scanCode.trim().toLowerCase());
+    const found = products.find(
+      (p) => p.code.toLowerCase() === scanCode.trim().toLowerCase(),
+    );
     if (!found) {
-      alert('Is code ki koi product store mein nahi mili!');
+      alert("Is code ki koi product store mein nahi mili!");
       return;
     }
 
     addProductToBill(found);
-    setScanCode('');
+    setScanCode("");
   };
 
   const addProductToBill = (product) => {
     const existing = billCart.find((item) => item.id === product.id);
     if (existing) {
-      setBillCart(billCart.map((item) => item.id === product.id ? { ...item, qty: item.qty + 1 } : item));
+      setBillCart(
+        billCart.map((item) =>
+          item.id === product.id ? { ...item, qty: item.qty + 1 } : item,
+        ),
+      );
     } else {
       setBillCart([...billCart, { ...product, qty: 1 }]);
     }
   };
 
   const updateBillQty = (id, delta) => {
-    setBillCart(billCart.map((item) => (item.id === id ? { ...item, qty: item.qty + delta } : item)).filter((item) => item.qty > 0));
+    setBillCart(
+      billCart
+        .map((item) =>
+          item.id === id ? { ...item, qty: item.qty + delta } : item,
+        )
+        .filter((item) => item.qty > 0),
+    );
   };
 
-  const billTotal = billCart.reduce((sum, item) => sum + item.price * item.qty, 0);
+  const billTotal = billCart.reduce(
+    (sum, item) => sum + item.price * item.qty,
+    0,
+  );
 
   const handleCompleteBill = () => {
     if (billCart.length === 0) return;
 
-    setProducts(products.map((prod) => {
-      const billed = billCart.find((b) => b.id === prod.id);
-      return billed ? { ...prod, stock: Math.max(0, prod.stock - billed.qty) } : prod;
-    }));
+    setProducts(
+      products.map((prod) => {
+        const billed = billCart.find((b) => b.id === prod.id);
+        return billed
+          ? { ...prod, stock: Math.max(0, prod.stock - billed.qty) }
+          : prod;
+      }),
+    );
 
-    if (paymentMode === 'khata' && selectedCustomerId !== 'walk-in') {
-      setCustomers(customers.map((c) => {
-        if (String(c.id) === String(selectedCustomerId)) {
-          const currentGet = c.type === 'get' ? c.amount : c.type === 'give' ? -c.amount : 0;
-          const updated = currentGet + billTotal;
-          return {
-            ...c,
-            type: updated > 0 ? 'get' : updated < 0 ? 'give' : 'settled',
-            amount: Math.abs(updated),
-            date: 'Just now'
-          };
-        }
-        return c;
-      }));
+    if (paymentMode === "khata" && selectedCustomerId !== "walk-in") {
+      setCustomers(
+        customers.map((c) => {
+          if (String(c.id) === String(selectedCustomerId)) {
+            const currentGet =
+              c.type === "get" ? c.amount : c.type === "give" ? -c.amount : 0;
+            const updated = currentGet + billTotal;
+            return {
+              ...c,
+              type: updated > 0 ? "get" : updated < 0 ? "give" : "settled",
+              amount: Math.abs(updated),
+              date: "Just now",
+            };
+          }
+          return c;
+        }),
+      );
     }
 
-    alert(`Bill Complete! Total: Rs. ${billTotal.toLocaleString()} (${paymentMode.toUpperCase()})`);
+    alert(
+      `Bill Complete! Total: Rs. ${billTotal.toLocaleString()} (${paymentMode.toUpperCase()})`,
+    );
     setBillCart([]);
   };
 
-  
+  const handleAddStaff = async (e) => {
+    e.preventDefault();
 
-const handleAddStaff = async (e) => {
-  e.preventDefault();
+    if (!newStaff.name.trim() || !newStaff.phone.trim() || !newStaff.password) {
+      alert("Please fill all staff fields!");
+      return;
+    }
 
-  if (!newStaff.name.trim() || !newStaff.phone.trim() || !newStaff.pin) {
-    alert('Please fill all staff fields!');
-    return;
-  }
+    if (newStaff.password.length < 8) {
+      alert("Password must be at least 8 characters!");
+      return;
+    }
 
-  if (!/^\d{4}$/.test(newStaff.pin)) {
-    alert('PIN must be exactly 4 digits!');
-    return;
-  }
+    let phone = newStaff.phone.replace(/[\s-]/g, "");
+
+    if (phone.startsWith("03")) {
+      phone = "+92" + phone.substring(1);
+    }
+
+    if (!/^\+923\d{9}$/.test(phone)) {
+      alert("Please enter a valid Pakistani mobile number.");
+      return;
+    }
+
+    try {
+      const response = await axios.post(
+        `${API_URL}/staff`,
+        {
+          name: newStaff.name.trim(),
+          phone,
+          password: newStaff.password,
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+
+      const savedStaff = response.data.staff;
+
+      setStaffList((prevStaff) => [
+        { ...savedStaff, id: savedStaff._id },
+        ...prevStaff,
+      ]);
+
+      setNewStaff({
+        name: "",
+        phone: "",
+        password: "",
+      });
+
+      alert("Staff member successfully added!");
+    } catch (error) {
+      console.error("Add Staff Error:", error);
+      alert(error.response?.data?.message || "Staff create nahi ho saka.");
+    }
+  };
+
+  const handleDeleteStaff = async (id) => {
+  const confirmDelete = window.confirm(
+    "Are you sure you want to remove this staff member?"
+  );
+
+  if (!confirmDelete) return;
 
   try {
-    const response = await axios.post(
-      `${API_URL}/staff`,
-      {
-        name: newStaff.name.trim(),
-        phone: newStaff.phone.trim(),
-        pin: newStaff.pin,
-        shopId: currentShop.shopId
-      }
-    );
-
-    const savedStaff = response.data;
-
-    setStaffList((prevStaff) => [
-      {
-        ...savedStaff,
-        id: savedStaff._id
+    await axios.delete(`${API_URL}/staff/${id}`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
       },
-      ...prevStaff
-    ]);
-
-    setNewStaff({
-      name: '',
-      phone: '',
-      role: 'Cashier',
-      pin: ''
     });
 
-    alert('Staff member successfully added!');
+    setStaffList((prevStaff) =>
+      prevStaff.filter((staff) => staff.id !== id)
+    );
 
+    alert("Staff member removed successfully!");
   } catch (error) {
-    console.error('Add Staff Error:', error);
+    console.error("Delete Staff Error:", error);
 
     alert(
       error.response?.data?.message ||
-      'Staff create nahi ho saka. Please try again.'
+      "Staff delete nahi ho saka."
     );
   }
 };
 
-
-
   const handleAddCustomer = (e) => {
     e.preventDefault();
     if (!newCustomer.name || !newCustomer.phone) return;
-    setCustomers([{ id: Date.now(), ...newCustomer, type: 'settled', amount: 0, date: 'Just now', shopId: currentShop.shopId }, ...customers]);
-    setNewCustomer({ name: '', phone: '' });
+    setCustomers([
+      {
+        id: Date.now(),
+        ...newCustomer,
+        type: "settled",
+        amount: 0,
+        date: "Just now",
+        shopId: currentShop.shopId,
+      },
+      ...customers,
+    ]);
+    setNewCustomer({ name: "", phone: "" });
   };
 
-  const totalGet = customers.filter((c) => c.type === 'get').reduce((s, c) => s + c.amount, 0);
-  const totalGive = customers.filter((c) => c.type === 'give').reduce((s, c) => s + c.amount, 0);
+  const totalGet = customers
+    .filter((c) => c.type === "get")
+    .reduce((s, c) => s + c.amount, 0);
+  const totalGive = customers
+    .filter((c) => c.type === "give")
+    .reduce((s, c) => s + c.amount, 0);
   const netBalance = totalGet - totalGive;
 
   return (
@@ -229,15 +403,19 @@ const handleAddStaff = async (e) => {
             </div>
             <div>
               <h1 className="font-bold text-lg leading-tight">LedgerBook</h1>
-              <p className="text-xs text-white/85"><span className="noto-nastaliq-urdu">ڈیجیٹل کھاتا</span></p>
+              <p className="text-xs text-white/85">
+                <span className="noto-nastaliq-urdu">ڈیجیٹل کھاتا</span>
+              </p>
             </div>
           </div>
 
           <nav className="space-y-2">
             <button
-              onClick={() => setActiveTab('overview')}
+              onClick={() => setActiveTab("overview")}
               className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-semibold text-sm transition-all cursor-pointer ${
-                activeTab === 'overview' ? 'bg-white text-[#038317] shadow-md' : 'text-white/90 hover:bg-white/10'
+                activeTab === "overview"
+                  ? "bg-white text-[#038317] shadow-md"
+                  : "text-white/90 hover:bg-white/10"
               }`}
             >
               <LayoutDashboard size={18} />
@@ -245,9 +423,11 @@ const handleAddStaff = async (e) => {
             </button>
 
             <button
-              onClick={() => setActiveTab('billing')}
+              onClick={() => setActiveTab("billing")}
               className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-semibold text-sm transition-all cursor-pointer ${
-                activeTab === 'billing' ? 'bg-white text-[#038317] shadow-md' : 'text-white/90 hover:bg-white/10'
+                activeTab === "billing"
+                  ? "bg-white text-[#038317] shadow-md"
+                  : "text-white/90 hover:bg-white/10"
               }`}
             >
               <ShoppingCart size={18} />
@@ -255,9 +435,11 @@ const handleAddStaff = async (e) => {
             </button>
 
             <button
-              onClick={() => setActiveTab('products')}
+              onClick={() => setActiveTab("products")}
               className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-semibold text-sm transition-all cursor-pointer ${
-                activeTab === 'products' ? 'bg-white text-[#038317] shadow-md' : 'text-white/90 hover:bg-white/10'
+                activeTab === "products"
+                  ? "bg-white text-[#038317] shadow-md"
+                  : "text-white/90 hover:bg-white/10"
               }`}
             >
               <Package size={18} />
@@ -265,9 +447,11 @@ const handleAddStaff = async (e) => {
             </button>
 
             <button
-              onClick={() => setActiveTab('khata')}
+              onClick={() => setActiveTab("khata")}
               className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-semibold text-sm transition-all cursor-pointer ${
-                activeTab === 'khata' ? 'bg-white text-[#038317] shadow-md' : 'text-white/90 hover:bg-white/10'
+                activeTab === "khata"
+                  ? "bg-white text-[#038317] shadow-md"
+                  : "text-white/90 hover:bg-white/10"
               }`}
             >
               <FileText size={18} />
@@ -275,9 +459,11 @@ const handleAddStaff = async (e) => {
             </button>
 
             <button
-              onClick={() => setActiveTab('staff')}
+              onClick={() => setActiveTab("staff")}
               className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-semibold text-sm transition-all cursor-pointer ${
-                activeTab === 'staff' ? 'bg-white text-[#038317] shadow-md' : 'text-white/90 hover:bg-white/10'
+                activeTab === "staff"
+                  ? "bg-white text-[#038317] shadow-md"
+                  : "text-white/90 hover:bg-white/10"
               }`}
             >
               <Users size={18} />
@@ -285,7 +471,7 @@ const handleAddStaff = async (e) => {
             </button>
 
             <button
-              onClick={() => navigate('/reports')}
+              onClick={() => navigate("/reports")}
               className="w-full flex items-center gap-3 px-4 py-3 rounded-xl font-semibold text-sm text-white/90 hover:bg-white/10 transition-all cursor-pointer"
             >
               <BarChart3 size={18} />
@@ -296,13 +482,23 @@ const handleAddStaff = async (e) => {
 
         <div className="pt-4 border-t border-white/20 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 bg-white text-[#038317] rounded-full flex items-center justify-center font-bold text-sm shadow">AH</div>
+            <div className="w-9 h-9 bg-white text-[#038317] rounded-full flex items-center justify-center font-bold text-sm shadow">
+              AH
+            </div>
             <div className="overflow-hidden">
-              <h4 className="font-bold text-sm truncate">{currentShop.ownerName}</h4>
-              <p className="text-[11px] text-white/80 truncate">{currentShop.shopName}</p>
+              <h4 className="font-bold text-sm truncate">
+                {currentShop.ownerName}
+              </h4>
+              <p className="text-[11px] text-white/80 truncate">
+                {currentShop.shopName}
+              </p>
             </div>
           </div>
-          <button onClick={() => navigate('/login')} className="p-2 bg-white/10 hover:bg-red-500 rounded-xl transition-all text-white cursor-pointer" title="Logout">
+          <button
+            onClick={handleLogout}
+            className="p-2 bg-white/10 hover:bg-red-500 rounded-xl transition-all text-white cursor-pointer"
+            title="Logout"
+          >
             <LogOut size={16} />
           </button>
         </div>
@@ -312,64 +508,110 @@ const handleAddStaff = async (e) => {
       <main className="flex-1 flex flex-col min-w-0 overflow-y-auto">
         <header className="bg-white border-b border-gray-200 px-8 py-4 flex items-center justify-between shadow-sm sticky top-0 z-10">
           <div>
-            <h2 className="text-xl font-bold text-[#038317]">{currentShop.shopName}</h2>
-            <p className="text-xs text-gray-500">Owner: {currentShop.ownerName} • Shop ID: {currentShop.shopId}</p>
+            <h2 className="text-xl font-bold text-[#038317]">
+              {currentShop.shopName}
+            </h2>
+            <p className="text-xs text-gray-500">
+              Owner: {currentShop.ownerName} • Shop ID: {currentShop.shopId}
+            </p>
           </div>
           <button
-            onClick={() => setLang(lang === 'en' ? 'ur' : 'en')}
+            onClick={() => setLang(lang === "en" ? "ur" : "en")}
             className="flex items-center gap-1.5 bg-white px-3.5 py-1.5 rounded-full shadow-sm cursor-pointer text-sm font-medium text-[#038317] border border-[#038317]/30"
           >
             <Globe size={16} />
-            <span>{lang === 'en' ? 'اردو / English' : 'English / اردو'}</span>
+            <span>{lang === "en" ? "اردو / English" : "English / اردو"}</span>
           </button>
         </header>
 
         <div className="p-8 space-y-6 max-w-7xl mx-auto w-full">
           {/* Overview Tab */}
-          {activeTab === 'overview' && (
+          {activeTab === "overview" && (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               <div className="bg-gradient-to-t from-[#038317] to-[#03a527] rounded-3xl p-6 text-white shadow-xl flex flex-col justify-between">
-                <span className="text-xs uppercase tracking-wider text-white/90">Net Khata Balance</span>
-                <h3 className="text-3xl font-extrabold my-4">Rs. {netBalance.toLocaleString()}</h3>
+                <span className="text-xs uppercase tracking-wider text-white/90">
+                  Net Khata Balance
+                </span>
+                <h3 className="text-3xl font-extrabold my-4">
+                  Rs. {netBalance.toLocaleString()}
+                </h3>
               </div>
               <div className="bg-white rounded-3xl p-6 border shadow-sm flex flex-col justify-between">
-                <span className="text-xs uppercase text-gray-500">You'll Get (Lenay Hain)</span>
-                <h3 className="text-2xl font-bold text-[#038317] my-4">Rs. {totalGet.toLocaleString()}</h3>
+                <span className="text-xs uppercase text-gray-500">
+                  You'll Get (Lenay Hain)
+                </span>
+                <h3 className="text-2xl font-bold text-[#038317] my-4">
+                  Rs. {totalGet.toLocaleString()}
+                </h3>
               </div>
               <div className="bg-white rounded-3xl p-6 border shadow-sm flex flex-col justify-between">
-                <span className="text-xs uppercase text-gray-500">Store Inventory</span>
-                <h3 className="text-2xl font-bold text-gray-800 my-4">{products.length} Products</h3>
+                <span className="text-xs uppercase text-gray-500">
+                  Store Inventory
+                </span>
+                <h3 className="text-2xl font-bold text-gray-800 my-4">
+                  {products.length} Products
+                </h3>
               </div>
             </div>
           )}
 
           {/* Products Tab */}
-          {activeTab === 'products' && (
+          {activeTab === "products" && (
             <div className="space-y-6">
               <div className="bg-gradient-to-t from-[#038317] to-[#03a527] rounded-3xl p-6 text-white shadow-xl">
-                <h3 className="text-lg font-bold mb-3 flex items-center gap-2"><Package size={20} /> Add New Product</h3>
-                <form onSubmit={handleAddProduct} className="grid grid-cols-1 md:grid-cols-6 gap-3">
+                <h3 className="text-lg font-bold mb-3 flex items-center gap-2">
+                  <Package size={20} /> Add New Product
+                </h3>
+                <form
+                  onSubmit={handleAddProduct}
+                  className="grid grid-cols-1 md:grid-cols-6 gap-3"
+                >
                   <input
-                    type="text" required placeholder="Code" value={newProduct.code}
-                    onChange={(e) => setNewProduct({ ...newProduct, code: e.target.value })}
+                    type="text"
+                    required
+                    placeholder="Code"
+                    value={newProduct.code}
+                    onChange={(e) =>
+                      setNewProduct({ ...newProduct, code: e.target.value })
+                    }
                     className="px-3 py-2.5 bg-white text-gray-800 rounded-xl text-sm font-bold"
                   />
                   <input
-                    type="text" required placeholder="Product Name" value={newProduct.name}
-                    onChange={(e) => setNewProduct({ ...newProduct, name: e.target.value })}
+                    type="text"
+                    required
+                    placeholder="Product Name"
+                    value={newProduct.name}
+                    onChange={(e) =>
+                      setNewProduct({ ...newProduct, name: e.target.value })
+                    }
                     className="md:col-span-2 px-3.5 py-2.5 bg-white text-gray-800 rounded-xl text-sm"
                   />
                   <input
-                    type="number" required placeholder="Stock" value={newProduct.stock}
-                    onChange={(e) => setNewProduct({ ...newProduct, stock: e.target.value })}
+                    type="number"
+                    required
+                    placeholder="Stock"
+                    value={newProduct.stock}
+                    onChange={(e) =>
+                      setNewProduct({ ...newProduct, stock: e.target.value })
+                    }
                     className="px-3.5 py-2.5 bg-white text-gray-800 rounded-xl text-sm"
                   />
                   <input
-                    type="number" required placeholder="Price" value={newProduct.price}
-                    onChange={(e) => setNewProduct({ ...newProduct, price: e.target.value })}
+                    type="number"
+                    required
+                    placeholder="Price"
+                    value={newProduct.price}
+                    onChange={(e) =>
+                      setNewProduct({ ...newProduct, price: e.target.value })
+                    }
                     className="px-3.5 py-2.5 bg-white text-gray-800 rounded-xl text-sm"
                   />
-                  <button type="submit" className="px-4 py-2.5 bg-white text-[#038317] font-bold rounded-xl shadow cursor-pointer">Add</button>
+                  <button
+                    type="submit"
+                    className="px-4 py-2.5 bg-white text-[#038317] font-bold rounded-xl shadow cursor-pointer"
+                  >
+                    Add
+                  </button>
                 </form>
               </div>
 
@@ -387,12 +629,25 @@ const handleAddStaff = async (e) => {
                   <tbody className="divide-y text-sm">
                     {products.map((prod) => (
                       <tr key={prod.id} className="hover:bg-gray-50">
-                        <td className="py-3.5 px-6 font-mono font-bold">#{prod.code}</td>
+                        <td className="py-3.5 px-6 font-mono font-bold">
+                          #{prod.code}
+                        </td>
                         <td className="py-3.5 px-6 font-bold">{prod.name}</td>
-                        <td className="py-3.5 px-6 text-[#038317] font-bold">{prod.stock} {prod.unit}</td>
-                        <td className="py-3.5 px-6 font-bold">Rs. {prod.price}</td>
+                        <td className="py-3.5 px-6 text-[#038317] font-bold">
+                          {prod.stock} {prod.unit}
+                        </td>
+                        <td className="py-3.5 px-6 font-bold">
+                          Rs. {prod.price}
+                        </td>
                         <td className="py-3.5 px-6 text-right">
-                          <button onClick={() => setProducts(products.filter(p => p.id !== prod.id))} className="text-red-500 hover:bg-red-50 p-1.5 rounded-lg cursor-pointer">
+                          <button
+                            onClick={() =>
+                              setProducts(
+                                products.filter((p) => p.id !== prod.id),
+                              )
+                            }
+                            className="text-red-500 hover:bg-red-50 p-1.5 rounded-lg cursor-pointer"
+                          >
                             <Trash2 size={16} />
                           </button>
                         </td>
@@ -405,32 +660,52 @@ const handleAddStaff = async (e) => {
           )}
 
           {/* POS Billing Tab */}
-          {activeTab === 'billing' && (
+          {activeTab === "billing" && (
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               <div className="lg:col-span-2 space-y-4">
                 <div className="bg-gradient-to-t from-[#038317] to-[#03a527] rounded-3xl p-6 text-white shadow-xl">
-                  <h3 className="text-lg font-bold mb-2 flex items-center gap-2"><Barcode size={22} /> Scan Barcode / Enter Code</h3>
+                  <h3 className="text-lg font-bold mb-2 flex items-center gap-2">
+                    <Barcode size={22} /> Scan Barcode / Enter Code
+                  </h3>
                   <form onSubmit={handleScanOrAddCode} className="flex gap-3">
                     <input
-                      type="text" autoFocus placeholder="Type code (e.g. 1001)..."
-                      value={scanCode} onChange={(e) => setScanCode(e.target.value)}
+                      type="text"
+                      autoFocus
+                      placeholder="Type code (e.g. 1001)..."
+                      value={scanCode}
+                      onChange={(e) => setScanCode(e.target.value)}
                       className="flex-1 px-4 py-3 bg-white text-gray-900 rounded-xl font-bold text-sm"
                     />
-                    <button type="submit" className="px-6 py-3 bg-white text-[#038317] font-bold rounded-xl shadow cursor-pointer">Add</button>
+                    <button
+                      type="submit"
+                      className="px-6 py-3 bg-white text-[#038317] font-bold rounded-xl shadow cursor-pointer"
+                    >
+                      Add
+                    </button>
                   </form>
                 </div>
 
                 <div className="bg-white rounded-3xl p-5 border shadow-sm">
-                  <h4 className="font-bold text-gray-800 text-sm mb-3">Quick Tap Products</h4>
+                  <h4 className="font-bold text-gray-800 text-sm mb-3">
+                    Quick Tap Products
+                  </h4>
                   <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                     {products.map((prod) => (
                       <button
-                        key={prod.id} type="button" onClick={() => addProductToBill(prod)}
+                        key={prod.id}
+                        type="button"
+                        onClick={() => addProductToBill(prod)}
                         className="p-3 rounded-2xl border hover:border-[#038317] hover:bg-emerald-50 text-left cursor-pointer"
                       >
-                        <span className="font-mono font-bold text-xs text-[#038317]">#{prod.code}</span>
-                        <p className="font-bold text-gray-800 text-sm truncate">{prod.name}</p>
-                        <p className="text-xs font-bold text-[#038317] mt-1">Rs. {prod.price}</p>
+                        <span className="font-mono font-bold text-xs text-[#038317]">
+                          #{prod.code}
+                        </span>
+                        <p className="font-bold text-gray-800 text-sm truncate">
+                          {prod.name}
+                        </p>
+                        <p className="text-xs font-bold text-[#038317] mt-1">
+                          Rs. {prod.price}
+                        </p>
                       </button>
                     ))}
                   </div>
@@ -439,26 +714,35 @@ const handleAddStaff = async (e) => {
 
               <div className="bg-white rounded-3xl p-6 border shadow-lg flex flex-col justify-between">
                 <div>
-                  <h3 className="font-bold text-lg text-[#038317] mb-4">Customer Invoice</h3>
+                  <h3 className="font-bold text-lg text-[#038317] mb-4">
+                    Customer Invoice
+                  </h3>
                   <div className="space-y-3 mb-4">
                     <select
-                      value={selectedCustomerId} onChange={(e) => setSelectedCustomerId(e.target.value)}
+                      value={selectedCustomerId}
+                      onChange={(e) => setSelectedCustomerId(e.target.value)}
                       className="w-full px-3 py-2 bg-gray-50 border rounded-xl text-sm"
                     >
                       <option value="walk-in">Walk-in Customer (نقد)</option>
-                      {customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                      {customers.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
                     </select>
 
                     <div className="grid grid-cols-2 gap-2">
                       <button
-                        type="button" onClick={() => setPaymentMode('cash')}
-                        className={`py-2 rounded-xl text-xs font-bold border cursor-pointer ${paymentMode === 'cash' ? 'bg-[#038317] text-white' : 'bg-gray-50 text-gray-600'}`}
+                        type="button"
+                        onClick={() => setPaymentMode("cash")}
+                        className={`py-2 rounded-xl text-xs font-bold border cursor-pointer ${paymentMode === "cash" ? "bg-[#038317] text-white" : "bg-gray-50 text-gray-600"}`}
                       >
                         Cash
                       </button>
                       <button
-                        type="button" onClick={() => setPaymentMode('khata')}
-                        className={`py-2 rounded-xl text-xs font-bold border cursor-pointer ${paymentMode === 'khata' ? 'bg-red-600 text-white' : 'bg-gray-50 text-gray-600'}`}
+                        type="button"
+                        onClick={() => setPaymentMode("khata")}
+                        className={`py-2 rounded-xl text-xs font-bold border cursor-pointer ${paymentMode === "khata" ? "bg-red-600 text-white" : "bg-gray-50 text-gray-600"}`}
                       >
                         Khata (ادھار)
                       </button>
@@ -467,18 +751,39 @@ const handleAddStaff = async (e) => {
 
                   <div className="space-y-2 max-h-60 overflow-y-auto border-t pt-3">
                     {billCart.length === 0 ? (
-                      <p className="text-xs text-gray-400 text-center py-8">Cart is empty</p>
+                      <p className="text-xs text-gray-400 text-center py-8">
+                        Cart is empty
+                      </p>
                     ) : (
-                      billCart.map(item => (
-                        <div key={item.id} className="flex items-center justify-between text-sm bg-gray-50 p-2.5 rounded-xl">
+                      billCart.map((item) => (
+                        <div
+                          key={item.id}
+                          className="flex items-center justify-between text-sm bg-gray-50 p-2.5 rounded-xl"
+                        >
                           <div>
-                            <p className="font-bold text-gray-800">{item.name}</p>
-                            <p className="text-xs text-gray-500">Rs. {item.price} x {item.qty}</p>
+                            <p className="font-bold text-gray-800">
+                              {item.name}
+                            </p>
+                            <p className="text-xs text-gray-500">
+                              Rs. {item.price} x {item.qty}
+                            </p>
                           </div>
                           <div className="flex items-center gap-2">
-                            <button onClick={() => updateBillQty(item.id, -1)} className="w-6 h-6 bg-white border rounded font-bold text-xs">-</button>
-                            <span className="font-bold text-xs">{item.qty}</span>
-                            <button onClick={() => updateBillQty(item.id, 1)} className="w-6 h-6 bg-white border rounded font-bold text-xs">+</button>
+                            <button
+                              onClick={() => updateBillQty(item.id, -1)}
+                              className="w-6 h-6 bg-white border rounded font-bold text-xs"
+                            >
+                              -
+                            </button>
+                            <span className="font-bold text-xs">
+                              {item.qty}
+                            </span>
+                            <button
+                              onClick={() => updateBillQty(item.id, 1)}
+                              className="w-6 h-6 bg-white border rounded font-bold text-xs"
+                            >
+                              +
+                            </button>
                           </div>
                         </div>
                       ))
@@ -489,9 +794,14 @@ const handleAddStaff = async (e) => {
                 <div className="border-t pt-4 mt-4">
                   <div className="flex justify-between font-bold text-lg mb-4">
                     <span>Total:</span>
-                    <span className="text-[#038317]">Rs. {billTotal.toLocaleString()}</span>
+                    <span className="text-[#038317]">
+                      Rs. {billTotal.toLocaleString()}
+                    </span>
                   </div>
-                  <button onClick={handleCompleteBill} className="w-full py-3 bg-[#038317] text-white font-bold rounded-xl shadow-lg cursor-pointer hover:bg-[#03a527]">
+                  <button
+                    onClick={handleCompleteBill}
+                    className="w-full py-3 bg-[#038317] text-white font-bold rounded-xl shadow-lg cursor-pointer hover:bg-[#03a527]"
+                  >
                     Complete Bill
                   </button>
                 </div>
@@ -500,22 +810,40 @@ const handleAddStaff = async (e) => {
           )}
 
           {/* Customers Tab */}
-          {activeTab === 'khata' && (
+          {activeTab === "khata" && (
             <div className="space-y-6">
               <div className="bg-gradient-to-t from-[#038317] to-[#03a527] rounded-3xl p-6 text-white shadow-xl">
                 <h3 className="text-lg font-bold mb-3">Add New Customer</h3>
-                <form onSubmit={handleAddCustomer} className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <form
+                  onSubmit={handleAddCustomer}
+                  className="grid grid-cols-1 md:grid-cols-3 gap-3"
+                >
                   <input
-                    type="text" required placeholder="Name" value={newCustomer.name}
-                    onChange={(e) => setNewCustomer({ ...newCustomer, name: e.target.value })}
+                    type="text"
+                    required
+                    placeholder="Name"
+                    value={newCustomer.name}
+                    onChange={(e) =>
+                      setNewCustomer({ ...newCustomer, name: e.target.value })
+                    }
                     className="px-4 py-2.5 bg-white text-gray-800 rounded-xl text-sm"
                   />
                   <input
-                    type="tel" required placeholder="Phone" value={newCustomer.phone}
-                    onChange={(e) => setNewCustomer({ ...newCustomer, phone: e.target.value })}
+                    type="tel"
+                    required
+                    placeholder="Phone"
+                    value={newCustomer.phone}
+                    onChange={(e) =>
+                      setNewCustomer({ ...newCustomer, phone: e.target.value })
+                    }
                     className="px-4 py-2.5 bg-white text-gray-800 rounded-xl text-sm"
                   />
-                  <button type="submit" className="px-6 py-2.5 bg-white text-[#038317] font-bold rounded-xl shadow cursor-pointer">Add Customer</button>
+                  <button
+                    type="submit"
+                    className="px-6 py-2.5 bg-white text-[#038317] font-bold rounded-xl shadow cursor-pointer"
+                  >
+                    Add Customer
+                  </button>
                 </form>
               </div>
 
@@ -533,7 +861,9 @@ const handleAddStaff = async (e) => {
                       <tr key={c.id} className="hover:bg-gray-50">
                         <td className="py-3.5 px-6 font-bold">{c.name}</td>
                         <td className="py-3.5 px-6 text-gray-600">{c.phone}</td>
-                        <td className="py-3.5 px-6 text-right font-bold text-red-600">Rs. {c.amount}</td>
+                        <td className="py-3.5 px-6 text-right font-bold text-red-600">
+                          Rs. {c.amount}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -543,30 +873,56 @@ const handleAddStaff = async (e) => {
           )}
 
           {/* Staff Tab */}
-          {activeTab === 'staff' && (
+          {activeTab === "staff" && (
             <div className="space-y-6">
               <div className="bg-gradient-to-t from-[#038317] to-[#03a527] rounded-3xl p-6 text-white shadow-xl">
                 <h3 className="text-lg font-bold mb-1 flex items-center gap-2">
                   <ShieldCheck size={20} />
-                  Add Cashier / Staff Member (Isolated to {currentShop.shopName})
+                  Add Cashier / Staff Member (Isolated to {currentShop.shopName}
+                  )
                 </h3>
-                <form onSubmit={handleAddStaff} className="grid grid-cols-1 md:grid-cols-4 gap-3 mt-4">
+                <form
+                  onSubmit={handleAddStaff}
+                  className="grid grid-cols-1 md:grid-cols-4 gap-3 mt-4"
+                >
                   <input
-                    type="text" required placeholder="Staff Name (e.g. Zain Abbas)"
-                    value={newStaff.name} onChange={(e) => setNewStaff({ ...newStaff, name: e.target.value })}
+                    type="text"
+                    required
+                    placeholder="Staff Name (e.g. Zain Abbas)"
+                    value={newStaff.name}
+                    onChange={(e) =>
+                      setNewStaff({ ...newStaff, name: e.target.value })
+                    }
                     className="px-4 py-2.5 bg-white text-gray-800 rounded-xl text-sm focus:outline-none"
                   />
                   <input
-                    type="tel" required placeholder="Phone (03XXXXXXXXX)"
-                    value={newStaff.phone} onChange={(e) => setNewStaff({ ...newStaff, phone: e.target.value })}
+                    type="tel"
+                    required
+                    placeholder="Phone (03XXXXXXXXX)"
+                    value={newStaff.phone}
+                    onChange={(e) =>
+                      setNewStaff({ ...newStaff, phone: e.target.value })
+                    }
                     className="px-4 py-2.5 bg-white text-gray-800 rounded-xl text-sm focus:outline-none"
                   />
                   <input
-                    type="password" required maxLength="4" placeholder="4-Digit PIN Code (e.g. 1234)"
-                    value={newStaff.pin} onChange={(e) => setNewStaff({ ...newStaff, pin: e.target.value })}
+                    type="password"
+                    required
+                    minLength={8}
+                    placeholder="Staff Password (minimum 8 characters)"
+                    value={newStaff.password}
+                    onChange={(e) =>
+                      setNewStaff({
+                        ...newStaff,
+                        password: e.target.value,
+                      })
+                    }
                     className="px-4 py-2.5 bg-white text-gray-800 rounded-xl text-sm focus:outline-none font-mono"
                   />
-                  <button type="submit" className="px-6 py-2.5 bg-white text-[#038317] font-bold rounded-xl shadow cursor-pointer hover:bg-emerald-50">
+                  <button
+                    type="submit"
+                    className="px-6 py-2.5 bg-white text-[#038317] font-bold rounded-xl shadow cursor-pointer hover:bg-emerald-50"
+                  >
                     + Add Staff
                   </button>
                 </form>
@@ -574,7 +930,9 @@ const handleAddStaff = async (e) => {
 
               <div className="bg-white rounded-3xl border border-gray-200 shadow-sm overflow-hidden">
                 <div className="px-6 py-4 border-b border-gray-200">
-                  <h3 className="font-bold text-gray-800 text-base">Assigned Staff List ({staffList.length})</h3>
+                  <h3 className="font-bold text-gray-800 text-base">
+                    Assigned Staff List ({staffList.length})
+                  </h3>
                 </div>
                 <table className="w-full text-left border-collapse">
                   <thead>
@@ -589,13 +947,23 @@ const handleAddStaff = async (e) => {
                   <tbody className="divide-y divide-gray-100 text-sm">
                     {staffList.map((st) => (
                       <tr key={st.id} className="hover:bg-gray-50">
-                        <td className="py-3.5 px-6 font-bold text-gray-800">{st.name}</td>
-                        <td className="py-3.5 px-6"><span className="px-2 py-1 bg-emerald-50 text-[#038317] font-bold text-xs rounded-full">{st.role}</span></td>
-                        <td className="py-3.5 px-6 text-gray-600">{st.phone}</td>
-                        <td className="py-3.5 px-6 font-mono text-xs font-bold text-[#038317]">{st.shopId}</td>
+                        <td className="py-3.5 px-6 font-bold text-gray-800">
+                          {st.name}
+                        </td>
+                        <td className="py-3.5 px-6">
+                          <span className="px-2 py-1 bg-emerald-50 text-[#038317] font-bold text-xs rounded-full">
+                            {st.role}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-6 text-gray-600">
+                          {st.phone}
+                        </td>
+                        <td className="py-3.5 px-6 font-mono text-xs font-bold text-[#038317]">
+                          {st.shopId}
+                        </td>
                         <td className="py-3.5 px-6 text-right">
                           <button
-                            onClick={() => setStaffList(staffList.filter((s) => s.id !== st.id))}
+                           onClick={() => handleDeleteStaff(st.id)}
                             className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg transition-all cursor-pointer"
                             title="Remove Staff"
                           >

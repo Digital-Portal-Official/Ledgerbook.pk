@@ -62,8 +62,9 @@ const Login = () => {
 
       const data = await response.json();
 
-      if (response.ok) {
-        localStorage.setItem('user', JSON.stringify(data.user));
+     if (response.ok) {
+       localStorage.setItem('token', data.token);
+       localStorage.setItem('user', JSON.stringify(data.user));
 
         alert(
           isUrdu
@@ -76,7 +77,7 @@ const Login = () => {
         } else if (data.user.role === 'Staff') {
           navigate('/staff');
         } else if (data.user.role === 'Customer') {
-          navigate('/customer');
+          navigate('/customer-connect');
         } else {
           navigate('/');
         }
