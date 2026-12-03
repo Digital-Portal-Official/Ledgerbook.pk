@@ -1,97 +1,233 @@
 const express = require('express');
+const crypto = require('crypto');
+const jwt = require('jsonwebtoken');
+
 const router = express.Router();
+
 const User = require('../Models/User');
+const Shop = require('../Models/Shop');
 const Staff = require('../Models/Staff');
-const Customer = require('../Models/Customer');
 
-// 1. Signup Route (Dukandaar aur Customer ke liye)
+// Generate a unique Shop ID
+const generateShopId = () => {
+  return `SHOP-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+};
+
+// Generate JWT Token
+const generateToken = (user) => {
+  if (!process.env.JWT_SECRET) {
+    throw new Error('JWT_SECRET is missing in environment variables.');
+  }
+
+  return jwt.sign(
+    {
+      id: user._id,
+      role: user.role
+    },
+    process.env.JWT_SECRET,
+    {
+      expiresIn: process.env.JWT_EXPIRES_IN || '7d'
+    }
+  );
+};
+
+// ==========================================
+// 1. REGISTER: SHOPKEEPER AND CUSTOMER
+// ==========================================
+
 router.post('/register', async (req, res) => {
+  let createdUser = null;
+
   try {
-    const { fullName, businessName, mobile, pin, role } = req.body;
-
-    // Staff self-signup block
-    if (role === 'Staff') {
-      return res.status(403).json({ message: 'Staff khud signup nahi kar sakta. Owner se account banwayein.' });
-    }
-
-    // Check agar mobile pehle se registered hai
-    const existingUser = await User.findOne({ mobile });
-    if (existingUser) {
-      return res.status(400).json({ message: 'Is mobile number par account pehle se maujood hai.' });
-    }
-
-    // Dukandaar ke liye naya Shop ID generate karein (ya default SHOP-101)
-    const shopId = role === 'Dukandaar' ? 'SHOP-' + Math.floor(100 + Math.random() * 900) : 'SHOP-101';
-
-    const newUser = new User({
+    const {
       fullName,
-      businessName: role === 'Dukandaar' ? businessName : '',
+      businessName,
+      shopType,
       mobile,
-      pin,
-      role,
-      shopId
-    });
+      password,
+      confirmPassword,
+      role
+    } = req.body;
 
-    const savedUser = await newUser.save();
+    // Required fields validation
+    if (!fullName || !mobile || !password || !role) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide all required fields.'
+      });
+    }
 
-    // Agar Customer ne signup kiya hai toh uska Khata record bhi Customer model mein bana dein
-    if (role === 'Customer') {
-      const existingCustomer = await Customer.findOne({ phone: mobile });
-      if (!existingCustomer) {
-        await Customer.create({
-          name: fullName,
-          phone: mobile,
-          shopId: 'SHOP-101',
-          balance: 0
+    // Only Customer and Dukandaar can register
+    if (!['Dukandaar', 'Customer'].includes(role)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Staff cannot register themselves. Please contact your shop owner.'
+      });
+    }
+
+    // Validate full name
+    if (typeof fullName !== 'string' || fullName.trim().length < 2) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please enter a valid full name.'
+      });
+    }
+
+    // Validate Pakistani mobile number
+const mobileRegex = /^\+923\d{9}$/;
+
+if (!mobileRegex.test(mobile)) {
+  return res.status(400).json({
+    success: false,
+    message: 'Please enter a valid Pakistani mobile number.'
+  });
+}
+
+    // Validate password
+    if (typeof password !== 'string' || password.length < 8) {
+      return res.status(400).json({
+        success: false,
+        message: 'Password must contain at least 8 characters.'
+      });
+    }
+
+    // Confirm password validation (when provided)
+    if (confirmPassword !== undefined && password !== confirmPassword) {
+      return res.status(400).json({
+        success: false,
+        message: 'Password and confirm password do not match.'
+      });
+    }
+
+    // Shopkeeper validation
+    if (role === 'Dukandaar') {
+      if (
+        typeof businessName !== 'string' ||
+        !businessName.trim() ||
+        typeof shopType !== 'string' ||
+        !shopType.trim()
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: 'Shop name and shop type are required.'
         });
       }
     }
 
-    res.status(201).json({
-      message: 'Account successfully ban gaya!',
-      user: {
-        id: savedUser._id,
-        name: savedUser.fullName,
-        businessName: savedUser.businessName,
-        mobile: savedUser.mobile,
-        role: savedUser.role,
-        shopId: savedUser.shopId
-      }
-    });
-  } catch (err) {
-    res.status(500).json({ message: err.message });
-  }
-});
+    // Check existing mobile number
+    const existingUser = await User.findOne({ mobile });
 
-// 2. Universal Login Route (Dukandaar, Staff, aur Customer ke liye)
-router.post('/login', async (req, res) => {
-  try {
-    const { mobile, pin } = req.body;
-
-    // Pehle Staff table mein check karein
-    const staffMember = await Staff.findOne({ phone: mobile, pin: pin });
-    if (staffMember) {
-      return res.json({
-        message: 'Staff login successful!',
-        user: {
-          id: staffMember._id,
-          name: staffMember.name,
-          mobile: staffMember.phone,
-          role: 'Staff',
-          shopId: staffMember.shopId
-        }
+    if (existingUser) {
+      return res.status(409).json({
+        success: false,
+        message: 'This mobile number is already registered.'
       });
     }
 
-    // Phir User table (Dukandaar ya Customer) mein check karein
-    const user = await User.findOne({ mobile, pin });
+    // Create user account
+    const newUser = new User({
+      fullName: fullName.trim(),
+      mobile,
+      password,
+      role,
+      shopId: null
+    });
+
+    createdUser = await newUser.save();
+
+    // Create separate shop for shopkeeper
+    if (role === 'Dukandaar') {
+      const shopId = generateShopId();
+
+      await Shop.create({
+        shopId,
+        ownerId: createdUser._id,
+        shopName: businessName.trim(),
+        ownerName: fullName.trim(),
+        phone: mobile,
+        shopType: shopType.trim()
+      });
+
+      // Connect owner account with their shop
+      createdUser.shopId = shopId;
+      await createdUser.save();
+    }
+
+    const token = generateToken(createdUser);
+
+    return res.status(201).json({
+      success: true,
+      message: 'Account created successfully!',
+      token,
+      user: {
+        id: createdUser._id,
+        fullName: createdUser.fullName,
+        mobile: createdUser.mobile,
+        role: createdUser.role,
+        shopId: createdUser.shopId
+      }
+    });
+
+  } catch (error) {
+    // Roll back newly created account if shop creation fails
+    if (createdUser) {
+      await User.findByIdAndDelete(createdUser._id).catch(() => {});
+    }
+
+    console.error('Registration Error:', error.message);
+
+    if (error.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: 'This mobile number or shop record already exists.'
+      });
+    }
+
+    return res.status(500).json({
+      success: false,
+      message: 'Registration failed. Please try again.'
+    });
+  }
+});
+
+// ==========================================
+// 2. LOGIN: SHOPKEEPER AND CUSTOMER
+// ==========================================
+
+
+router.post('/login', async (req, res) => {
+  try {
+    const { mobile, password } = req.body;
+
+    if (!mobile || !password) {
+      return res.status(400).json({
+        success: false,
+        message: 'Mobile number and password are required.'
+      });
+    }
+
+    // 1. First check Owner / Customer
+    const user = await User.findOne({ mobile }).select('+password');
+
     if (user) {
-      return res.json({
+      const isPasswordCorrect = await user.comparePassword(password);
+
+      if (!isPasswordCorrect) {
+        return res.status(401).json({
+          success: false,
+          message: 'Invalid mobile number or password.'
+        });
+      }
+
+      const token = generateToken(user);
+
+      return res.status(200).json({
+        success: true,
         message: 'Login successful!',
+        token,
         user: {
           id: user._id,
-          name: user.fullName,
-          businessName: user.businessName,
+          fullName: user.fullName,
           mobile: user.mobile,
           role: user.role,
           shopId: user.shopId
@@ -99,10 +235,54 @@ router.post('/login', async (req, res) => {
       });
     }
 
-    res.status(401).json({ message: 'Mobile number ya 4-Digit PIN ghalat hai!' });
-  } catch (err) {
-    res.status(500).json({ message: err.message });
+    // 2. If not found, check Staff collection
+    const staff = await Staff.findOne({
+      phone: mobile
+    }).select('+password');
+
+    if (!staff) {
+      return res.status(401).json({
+        success: false,
+        message: 'Invalid mobile number or password.'
+      });
+    }
+
+    // 3. Verify Staff password
+    const isPasswordCorrect = await staff.comparePassword(password);
+
+    if (!isPasswordCorrect) {
+      return res.status(401).json({
+        success: false,
+        message: 'Invalid mobile number or password.'
+      });
+    }
+          
+    // 4. Generate Staff JWT
+    const token = generateToken(staff);
+
+    return res.status(200).json({
+      success: true,
+      message: 'Staff login successful!',
+      token,
+      user: {
+        id: staff._id,
+        name: staff.name,
+        fullName: staff.name,
+        mobile: staff.phone,
+        role: staff.role,
+        shopId: staff.shopId
+      }
+    });
+
+  } catch (error) {
+    console.error('Login Error:', error.message);
+
+    return res.status(500).json({
+      success: false,
+      message: 'Login failed. Please try again.'
+    });
   }
 });
+
 
 module.exports = router;
