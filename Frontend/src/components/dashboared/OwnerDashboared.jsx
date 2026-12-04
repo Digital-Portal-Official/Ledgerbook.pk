@@ -1,6 +1,8 @@
 import axios from "axios";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import ConfirmModal from "../common/ConfirmModal";
+import { validatePassword, getPasswordErrorMessage } from "../../utils/passwordPolicy";
 const API_URL = "https://ledgerbook-pk.onrender.com/api";
 import {
   Store,
@@ -26,6 +28,14 @@ import {
 const OwnerDashboared = () => {
   const [lang, setLang] = useState("en");
   const [activeTab, setActiveTab] = useState("products");
+  const [notice, setNotice] = useState({
+  type: "",
+  message: "",
+});
+
+const showNotice = (message, type = "error") => {
+  setNotice({ type, message });
+};
   const navigate = useNavigate();
 
   const loggedInUser = JSON.parse(localStorage.getItem("user") || "null");
@@ -43,6 +53,14 @@ const OwnerDashboared = () => {
     navigate("/login");
   };
 
+  useEffect(() => {
+  const welcomeMessage = localStorage.getItem("welcomeMessage");
+
+  if (welcomeMessage) {
+    showNotice(welcomeMessage, "success");
+    localStorage.removeItem("welcomeMessage");
+  }
+}, []);
   const [products, setProducts] = useState([
     {
       id: 1,
@@ -127,6 +145,11 @@ const OwnerDashboared = () => {
   const [newCustomer, setNewCustomer] = useState({ name: "", phone: "" });
 
   const [staffList, setStaffList] = useState([]);
+  const [staffLoading, setStaffLoading] = useState(true);
+  const [staffSubmitting, setStaffSubmitting] = useState(false);
+  const [staffErrors, setStaffErrors] = useState({});
+  const [staffToDelete, setStaffToDelete] = useState(null);
+  const [deletingStaff, setDeletingStaff] = useState(false);
 
   useEffect(() => {
     const fetchStaff = async () => {
@@ -136,6 +159,7 @@ const OwnerDashboared = () => {
       }
 
       try {
+        setStaffLoading(true);
         const response = await axios.get(
           `${API_URL}/staff/${currentShop.shopId}`,
           {
@@ -153,7 +177,11 @@ const OwnerDashboared = () => {
         );
       } catch (error) {
         console.error("Staff loading error:", error);
-        alert(error.response?.data?.message || "Staff list load nahi ho saki.");
+        showNotice(
+          error.response?.data?.message || "Staff list load nahi ho saki.",
+        );
+      } finally {
+        setStaffLoading(false);
       }
     };
 
@@ -178,9 +206,9 @@ const OwnerDashboared = () => {
 
     const duplicate = products.find((p) => p.code === newProduct.code.trim());
     if (duplicate) {
-      alert(
-        `Code "${newProduct.code}" pehle se "${duplicate.name}" ke liye mojood hai!`,
-      );
+      showNotice(
+  `Code "${newProduct.code}" pehle se "${duplicate.name}" ke liye mojood hai!`
+);
       return;
     }
 
@@ -206,7 +234,7 @@ const OwnerDashboared = () => {
       (p) => p.code.toLowerCase() === scanCode.trim().toLowerCase(),
     );
     if (!found) {
-      alert("Is code ki koi product store mein nahi mili!");
+      showNotice("Is code ki koi product store mein nahi mili!");
       return;
     }
 
@@ -273,35 +301,70 @@ const OwnerDashboared = () => {
       );
     }
 
-    alert(
-      `Bill Complete! Total: Rs. ${billTotal.toLocaleString()} (${paymentMode.toUpperCase()})`,
-    );
+    showNotice(
+  `Bill Complete! Total: Rs. ${billTotal.toLocaleString()} (${paymentMode.toUpperCase()})`,
+  "success"
+);
     setBillCart([]);
+  };
+
+  const mapStaffErrorText = (codeOrMsg) => {
+    if (!codeOrMsg) return "";
+    if (codeOrMsg === "errors.staffNameInvalid") {
+      return lang === "ur"
+        ? "براہ کرم کم از کم 2 حروف کا درست نام درج کریں۔"
+        : "Name must be at least 2 characters.";
+    }
+    if (codeOrMsg === "errors.invalidPhone") {
+      return lang === "ur"
+        ? "براہ کرم درست پاکستانی موبائل نمبر درج کریں۔"
+        : "Please enter a valid Pakistani mobile number.";
+    }
+    if (codeOrMsg === "errors.phoneAlreadyRegistered") {
+      return lang === "ur"
+        ? "یہ موبائل نمبر پہلے سے رجسٹرڈ ہے۔"
+        : "This mobile number is already registered.";
+    }
+    if (codeOrMsg.startsWith("errors.password")) {
+      return getPasswordErrorMessage(codeOrMsg, lang === "ur");
+    }
+    return codeOrMsg;
   };
 
   const handleAddStaff = async (e) => {
     e.preventDefault();
+    const nextErrors = {};
 
-    if (!newStaff.name.trim() || !newStaff.phone.trim() || !newStaff.password) {
-      alert("Please fill all staff fields!");
-      return;
-    }
-
-    if (newStaff.password.length < 8) {
-      alert("Password must be at least 8 characters!");
-      return;
+    if (newStaff.name.trim().length < 2) {
+      nextErrors.name = mapStaffErrorText("errors.staffNameInvalid");
     }
 
     let phone = newStaff.phone.replace(/[\s-]/g, "");
-
     if (phone.startsWith("03")) {
       phone = "+92" + phone.substring(1);
+    } else if (/^3\d{9}$/.test(phone)) {
+      phone = "+92" + phone;
     }
 
     if (!/^\+923\d{9}$/.test(phone)) {
-      alert("Please enter a valid Pakistani mobile number.");
+      nextErrors.phone = mapStaffErrorText("errors.invalidPhone");
+    }
+
+    const passwordCheck = validatePassword(newStaff.password);
+    if (!passwordCheck.valid) {
+      nextErrors.password = getPasswordErrorMessage(
+        passwordCheck.errorKey,
+        lang === "ur",
+      );
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setStaffErrors(nextErrors);
       return;
     }
+
+    setStaffErrors({});
+    setStaffSubmitting(true);
 
     try {
       const response = await axios.post(
@@ -331,41 +394,50 @@ const OwnerDashboared = () => {
         password: "",
       });
 
-      alert("Staff member successfully added!");
+      showNotice("Staff member successfully added!", "success");
     } catch (error) {
       console.error("Add Staff Error:", error);
-      alert(error.response?.data?.message || "Staff create nahi ho saka.");
+      const backendErrors = error.response?.data?.errors;
+      if (backendErrors && typeof backendErrors === "object") {
+        const mapped = {};
+        Object.entries(backendErrors).forEach(([field, val]) => {
+          mapped[field] = mapStaffErrorText(val);
+        });
+        setStaffErrors(mapped);
+      } else {
+        showNotice(error.response?.data?.message || "Staff create nahi ho saka.");
+      }
+    } finally {
+      setStaffSubmitting(false);
     }
   };
 
-  const handleDeleteStaff = async (id) => {
-  const confirmDelete = window.confirm(
-    "Are you sure you want to remove this staff member?"
-  );
+  const handleConfirmDeleteStaff = async () => {
+    if (!staffToDelete) return;
+    setDeletingStaff(true);
 
-  if (!confirmDelete) return;
+    try {
+      await axios.delete(`${API_URL}/staff/${staffToDelete.id}`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
 
-  try {
-    await axios.delete(`${API_URL}/staff/${id}`, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    });
+      setStaffList((prevStaff) =>
+        prevStaff.filter((staff) => staff.id !== staffToDelete.id),
+      );
 
-    setStaffList((prevStaff) =>
-      prevStaff.filter((staff) => staff.id !== id)
-    );
-
-    alert("Staff member removed successfully!");
-  } catch (error) {
-    console.error("Delete Staff Error:", error);
-
-    alert(
-      error.response?.data?.message ||
-      "Staff delete nahi ho saka."
-    );
-  }
-};
+      setStaffToDelete(null);
+      showNotice("Staff member removed successfully!", "success");
+    } catch (error) {
+      console.error("Delete Staff Error:", error);
+      showNotice(
+        error.response?.data?.message || "Staff delete nahi ho saka.",
+      );
+    } finally {
+      setDeletingStaff(false);
+    }
+  };
 
   const handleAddCustomer = (e) => {
     e.preventDefault();
@@ -525,6 +597,26 @@ const OwnerDashboared = () => {
         </header>
 
         <div className="p-8 space-y-6 max-w-7xl mx-auto w-full">
+          {notice.message && (
+  <div
+    className={`flex items-center justify-between gap-3 p-4 rounded-xl border text-sm font-medium ${
+      notice.type === "success"
+        ? "bg-emerald-50 border-emerald-200 text-emerald-700"
+        : "bg-red-50 border-red-200 text-red-700"
+    }`}
+  >
+    <span>{notice.message}</span>
+
+    <button
+      type="button"
+      onClick={() => setNotice({ type: "", message: "" })}
+      className="font-bold text-lg px-2"
+      aria-label="Close notification"
+    >
+      ×
+    </button>
+  </div>
+)}
           {/* Overview Tab */}
           {activeTab === "overview" && (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -883,47 +975,72 @@ const OwnerDashboared = () => {
                 </h3>
                 <form
                   onSubmit={handleAddStaff}
-                  className="grid grid-cols-1 md:grid-cols-4 gap-3 mt-4"
+                  noValidate
+                  className="grid grid-cols-1 md:grid-cols-4 gap-3 mt-4 items-start"
                 >
-                  <input
-                    type="text"
-                    required
-                    placeholder="Staff Name (e.g. Zain Abbas)"
-                    value={newStaff.name}
-                    onChange={(e) =>
-                      setNewStaff({ ...newStaff, name: e.target.value })
-                    }
-                    className="px-4 py-2.5 bg-white text-gray-800 rounded-xl text-sm focus:outline-none"
-                  />
-                  <input
-                    type="tel"
-                    required
-                    placeholder="Phone (03XXXXXXXXX)"
-                    value={newStaff.phone}
-                    onChange={(e) =>
-                      setNewStaff({ ...newStaff, phone: e.target.value })
-                    }
-                    className="px-4 py-2.5 bg-white text-gray-800 rounded-xl text-sm focus:outline-none"
-                  />
-                  <input
-                    type="password"
-                    required
-                    minLength={8}
-                    placeholder="Staff Password (minimum 8 characters)"
-                    value={newStaff.password}
-                    onChange={(e) =>
-                      setNewStaff({
-                        ...newStaff,
-                        password: e.target.value,
-                      })
-                    }
-                    className="px-4 py-2.5 bg-white text-gray-800 rounded-xl text-sm focus:outline-none font-mono"
-                  />
+                  <div>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Staff Name (e.g. Zain Abbas)"
+                      value={newStaff.name}
+                      onChange={(e) => {
+                        setNewStaff({ ...newStaff, name: e.target.value });
+                        if (staffErrors.name) setStaffErrors({ ...staffErrors, name: "" });
+                      }}
+                      className="w-full px-4 py-2.5 bg-white text-gray-800 rounded-xl text-sm focus:outline-none"
+                    />
+                    {staffErrors.name && (
+                      <p className="text-[11px] text-red-100 bg-red-900/30 rounded-lg px-2 py-1 mt-1 font-semibold">
+                        {staffErrors.name}
+                      </p>
+                    )}
+                  </div>
+                  <div>
+                    <input
+                      type="tel"
+                      required
+                      placeholder="Phone (03XXXXXXXXX)"
+                      value={newStaff.phone}
+                      onChange={(e) => {
+                        setNewStaff({ ...newStaff, phone: e.target.value });
+                        if (staffErrors.phone) setStaffErrors({ ...staffErrors, phone: "" });
+                      }}
+                      className="w-full px-4 py-2.5 bg-white text-gray-800 rounded-xl text-sm focus:outline-none"
+                    />
+                    {staffErrors.phone && (
+                      <p className="text-[11px] text-red-100 bg-red-900/30 rounded-lg px-2 py-1 mt-1 font-semibold">
+                        {staffErrors.phone}
+                      </p>
+                    )}
+                  </div>
+                  <div>
+                    <input
+                      type="password"
+                      required
+                      placeholder="Staff Password (8+ chars, A-z, 0-9, !@#)"
+                      value={newStaff.password}
+                      onChange={(e) => {
+                        setNewStaff({
+                          ...newStaff,
+                          password: e.target.value,
+                        });
+                        if (staffErrors.password) setStaffErrors({ ...staffErrors, password: "" });
+                      }}
+                      className="w-full px-4 py-2.5 bg-white text-gray-800 rounded-xl text-sm focus:outline-none font-mono"
+                    />
+                    {staffErrors.password && (
+                      <p className="text-[11px] text-red-100 bg-red-900/30 rounded-lg px-2 py-1 mt-1 font-semibold">
+                        {staffErrors.password}
+                      </p>
+                    )}
+                  </div>
                   <button
                     type="submit"
-                    className="px-6 py-2.5 bg-white text-[#038317] font-bold rounded-xl shadow cursor-pointer hover:bg-emerald-50"
+                    disabled={staffSubmitting}
+                    className="px-6 py-2.5 bg-white text-[#038317] font-bold rounded-xl shadow cursor-pointer hover:bg-emerald-50 disabled:opacity-60"
                   >
-                    + Add Staff
+                    {staffSubmitting ? "Adding..." : "+ Add Staff"}
                   </button>
                 </form>
               </div>
@@ -934,6 +1051,13 @@ const OwnerDashboared = () => {
                     Assigned Staff List ({staffList.length})
                   </h3>
                 </div>
+                {staffLoading ? (
+                  <div className="p-6 space-y-3 animate-pulse">
+                    {[1, 2, 3].map((row) => (
+                      <div key={row} className="h-10 bg-gray-100 rounded-xl w-full" />
+                    ))}
+                  </div>
+                ) : (
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="bg-gray-50 text-gray-500 text-xs uppercase tracking-wider border-b border-gray-200">
@@ -945,40 +1069,65 @@ const OwnerDashboared = () => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100 text-sm">
-                    {staffList.map((st) => (
-                      <tr key={st.id} className="hover:bg-gray-50">
-                        <td className="py-3.5 px-6 font-bold text-gray-800">
-                          {st.name}
-                        </td>
-                        <td className="py-3.5 px-6">
-                          <span className="px-2 py-1 bg-emerald-50 text-[#038317] font-bold text-xs rounded-full">
-                            {st.role}
-                          </span>
-                        </td>
-                        <td className="py-3.5 px-6 text-gray-600">
-                          {st.phone}
-                        </td>
-                        <td className="py-3.5 px-6 font-mono text-xs font-bold text-[#038317]">
-                          {st.shopId}
-                        </td>
-                        <td className="py-3.5 px-6 text-right">
-                          <button
-                           onClick={() => handleDeleteStaff(st.id)}
-                            className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg transition-all cursor-pointer"
-                            title="Remove Staff"
-                          >
-                            <Trash2 size={16} />
-                          </button>
+                    {staffList.length === 0 ? (
+                      <tr>
+                        <td colSpan="5" className="py-8 text-center text-gray-500 font-medium">
+                          No staff added yet
                         </td>
                       </tr>
-                    ))}
+                    ) : (
+                      staffList.map((st) => (
+                        <tr key={st.id} className="hover:bg-gray-50">
+                          <td className="py-3.5 px-6 font-bold text-gray-800">
+                            {st.name}
+                          </td>
+                          <td className="py-3.5 px-6">
+                            <span className="px-2 py-1 bg-emerald-50 text-[#038317] font-bold text-xs rounded-full">
+                              {st.role}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-6 text-gray-600">
+                            {st.phone}
+                          </td>
+                          <td className="py-3.5 px-6 font-mono text-xs font-bold text-[#038317]">
+                            {st.shopId}
+                          </td>
+                          <td className="py-3.5 px-6 text-right">
+                            <button
+                              onClick={() => setStaffToDelete(st)}
+                              className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg transition-all cursor-pointer"
+                              title="Remove Staff"
+                            >
+                              <Trash2 size={16} />
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
                   </tbody>
                 </table>
+                )}
               </div>
             </div>
           )}
         </div>
       </main>
+
+      <ConfirmModal
+        isOpen={Boolean(staffToDelete)}
+        title={lang === "ur" ? "اسٹاف ممبر کو ہٹائیں" : "Remove Staff Member"}
+        message={
+          lang === "ur"
+            ? `کیا آپ واقعی ${staffToDelete?.name || ""} کو ہٹانا چاہتے ہیں؟`
+            : `Are you sure you want to remove ${staffToDelete?.name || "this staff member"}?`
+        }
+        confirmText={lang === "ur" ? "ہٹائیں" : "Remove"}
+        cancelText={lang === "ur" ? "منسوخ کریں" : "Cancel"}
+        onConfirm={handleConfirmDeleteStaff}
+        onCancel={() => setStaffToDelete(null)}
+        loading={deletingStaff}
+        isUrdu={lang === "ur"}
+      />
     </div>
   );
 };

@@ -12,7 +12,6 @@ const { shopAuth, authorizeRoles } = require("../config/shopAuth");
 // 1. GET STAFF MEMBERS
 // Owner can only see their own shop staff
 // ==========================================
-
 router.get(
   "/:shopId",
   shopAuth,
@@ -44,65 +43,45 @@ router.get(
         message: "Unable to load staff members.",
       });
     }
-  },
+  }
 );
 
 // ==========================================
 // 2. ADD NEW STAFF MEMBER
 // Only shopkeeper can create staff accounts
 // ==========================================
-
-// ==========================================
-// 2. ADD NEW STAFF MEMBER
-// Only shopkeeper can create staff accounts
-// ==========================================
-
 router.post("/", shopAuth, authorizeRoles("Dukandaar"), async (req, res) => {
   let createdStaff = null;
   let registryCreated = false;
   let registryMobile = null;
 
   try {
-    const { name, phone, password } = req.body;
+    const { name, phone, password } = req.body || {};
+    const errors = {};
 
-    // 1. Check required fields
-    if (!name || !phone || !password) {
-      return res.status(400).json({
-        success: false,
-        message: "Name, phone and password are required.",
-      });
+    const trimmedName = typeof name === "string" ? name.trim() : "";
+    if (trimmedName.length < 2) {
+      errors.name = "errors.staffNameInvalid";
     }
 
-    // 2. Validate name
-    if (typeof name !== "string" || name.trim().length < 2) {
-      return res.status(400).json({
-        success: false,
-        message: "Please enter a valid name.",
-      });
-    }
-
-    // 3. Normalize and validate Pakistani mobile number
     const normalizedPhone = normalizePakistanMobile(phone);
-
     if (!normalizedPhone) {
-      return res.status(400).json({
-        success: false,
-        message: "Please enter a valid Pakistani mobile number.",
-      });
+      errors.phone = "errors.invalidPhone";
     }
 
-    // 4. Validate password using shared policy
     const passwordCheck = validatePassword(password);
     if (!passwordCheck.valid) {
+      errors.password = passwordCheck.errorKey;
+    }
+
+    if (Object.keys(errors).length > 0) {
       return res.status(400).json({
         success: false,
-        errorKey: passwordCheck.errorKey,
-        errors: { password: passwordCheck.errorKey },
-        message: passwordCheck.message,
+        errors,
+        message: "Please fix the highlighted fields.",
       });
     }
 
-    // 5. Check shop connection
     if (!req.user.shopId) {
       return res.status(400).json({
         success: false,
@@ -110,32 +89,28 @@ router.post("/", shopAuth, authorizeRoles("Dukandaar"), async (req, res) => {
       });
     }
 
-    // 6. Check duplicate mobile number in Staff and User collections
-    const existingStaff = await Staff.findOne({
-      phone: normalizedPhone,
-    });
+    const [existingStaff, existingUser, existingRegistry] = await Promise.all([
+      Staff.findOne({ phone: normalizedPhone }),
+      User.findOne({ mobile: normalizedPhone }),
+      MobileRegistry.findOne({ mobile: normalizedPhone }),
+    ]);
 
-    const existingUser = await User.findOne({
-      mobile: normalizedPhone,
-    });
-
-    if (existingStaff || existingUser) {
+    if (existingStaff || existingUser || existingRegistry) {
       return res.status(409).json({
         success: false,
+        errors: { phone: "errors.phoneAlreadyRegistered" },
         message: "This mobile number is already registered.",
       });
     }
 
-    // 7. Create staff account object
     const newStaff = new Staff({
-      name: name.trim(),
+      name: trimmedName,
       phone: normalizedPhone,
       password,
       shopId: req.user.shopId,
       role: "Staff",
     });
 
-    // 8. Reserve mobile number in shared registry
     await MobileRegistry.create({
       mobile: normalizedPhone,
       accountType: "Staff",
@@ -145,7 +120,6 @@ router.post("/", shopAuth, authorizeRoles("Dukandaar"), async (req, res) => {
     registryCreated = true;
     registryMobile = normalizedPhone;
 
-    // 9. Save staff account
     createdStaff = await newStaff.save();
 
     const staffResponse = createdStaff.toObject();
@@ -156,16 +130,13 @@ router.post("/", shopAuth, authorizeRoles("Dukandaar"), async (req, res) => {
       message: "Staff member successfully added!",
       staff: staffResponse,
     });
-
   } catch (error) {
     console.error("Add Staff Error:", error.message);
 
-    // Remove staff account if creation fails
     if (createdStaff) {
       await Staff.findByIdAndDelete(createdStaff._id).catch(() => {});
     }
 
-    // Release reserved mobile number if creation fails
     if (registryCreated && registryMobile) {
       await MobileRegistry.deleteOne({
         mobile: registryMobile,
@@ -175,6 +146,7 @@ router.post("/", shopAuth, authorizeRoles("Dukandaar"), async (req, res) => {
     if (error.code === 11000) {
       return res.status(409).json({
         success: false,
+        errors: { phone: "errors.phoneAlreadyRegistered" },
         message: "This mobile number is already registered.",
       });
     }
@@ -190,7 +162,6 @@ router.post("/", shopAuth, authorizeRoles("Dukandaar"), async (req, res) => {
 // 3. DELETE STAFF MEMBER
 // Owner can delete only their own shop staff
 // ==========================================
-
 router.delete(
   "/:id",
   shopAuth,
@@ -209,10 +180,11 @@ router.delete(
         });
       }
 
-      // Remove staff mobile number from shared registry
       await MobileRegistry.deleteOne({
-        accountId: deletedStaff._id,
-        accountType: "Staff",
+        $or: [
+          { accountId: deletedStaff._id, accountType: "Staff" },
+          { mobile: deletedStaff.phone },
+        ],
       });
 
       return res.status(200).json({
@@ -227,7 +199,7 @@ router.delete(
         message: "Unable to delete staff member.",
       });
     }
-  },
+  }
 );
 
 module.exports = router;
