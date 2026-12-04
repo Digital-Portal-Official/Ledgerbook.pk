@@ -51,7 +51,7 @@ router.get(
 router.get(
   '/customer/:customerId',
   shopAuth,
-  authorizeRoles('Dukandaar', 'Staff'),
+  authorizeRoles('Dukandaar'),
   async (req, res) => {
     try {
       const customer = await Customer.findOne({

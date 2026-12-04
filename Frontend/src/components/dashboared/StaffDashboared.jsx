@@ -17,9 +17,9 @@ const StaffDashboard = () => {
   // Logged-in Staff Information
   const [staffInfo, setStaffInfo] = useState({
     name: '',
-    role: 'Cashier',
+    role: 'Staff',
     phone: '',
-    shopName: 'Grocery Hub',
+    shopName: '',
     shopId: ''
   });
 
@@ -29,7 +29,22 @@ const StaffDashboard = () => {
   const [sales, setSales] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState({
+  type: '',
+  message: ''
+});
 
+const showNotice = (message, type = 'error') => {
+  setNotice({ type, message });
+};
+useEffect(() => {
+  const welcomeMessage = localStorage.getItem('welcomeMessage');
+
+  if (welcomeMessage) {
+    showNotice(welcomeMessage, 'success');
+    localStorage.removeItem('welcomeMessage');
+  }
+}, []);
   // Search Customers
   const [searchCust, setSearchCust] = useState('');
 
@@ -53,14 +68,23 @@ const StaffDashboard = () => {
         }
 
         const user = JSON.parse(storedUser);
+        const token = localStorage.getItem('token');
 
-        if (user.role !== 'Staff' && user.role !== 'Cashier') {
+        if (!token || user.role !== 'Staff') {
           setError('Invalid staff session. Please login again.');
           setLoading(false);
           return;
         }
 
-        const shopId = user.shopId;
+        let shopId = user.shopId;
+        if (!shopId && token.includes('.')) {
+          try {
+            const payload = JSON.parse(atob(token.split('.')[1]));
+            shopId = payload.shopId || '';
+          } catch {
+            shopId = '';
+          }
+        }
 
         if (!shopId) {
           setError('Shop ID not found in staff login session.');
@@ -69,19 +93,25 @@ const StaffDashboard = () => {
         }
 
         setStaffInfo({
-          name: user.name || user.fullName || 'Staff Member',
-          role: user.role || 'Cashier',
-          phone: user.phone || user.mobile || '',
-          shopName: user.shopName || user.businessName || 'Grocery Hub',
+          name: user.fullName || user.name || '',
+          role: user.role,
+          phone: user.mobile || user.phone || '',
+          shopName: user.shopName || '',
           shopId
         });
 
         // Fetch Products, Customers and Sales
-        const [productRes, customerRes, salesRes] = await Promise.all([
-          axios.get(`${API_URL}/products/${shopId}`),
-          axios.get(`${API_URL}/customers/${shopId}`),
-          axios.get(`${API_URL}/sales/${shopId}`)
-        ]);
+const authConfig = {
+  headers: {
+    Authorization: `Bearer ${token}`
+  }
+};
+
+const [productRes, customerRes, salesRes] = await Promise.all([
+  axios.get(`${API_URL}/products/${shopId}`, authConfig),
+  axios.get(`${API_URL}/customers/${shopId}`, authConfig),
+  axios.get(`${API_URL}/sales/${shopId}`, authConfig)
+]);
 
         setProducts(productRes.data.map(product => ({
           ...product,
@@ -145,11 +175,19 @@ const StaffDashboard = () => {
     try {
       const shopId = staffInfo.shopId;
 
-      const [productRes, customerRes, salesRes] = await Promise.all([
-        axios.get(`${API_URL}/products/${shopId}`),
-        axios.get(`${API_URL}/customers/${shopId}`),
-        axios.get(`${API_URL}/sales/${shopId}`)
-      ]);
+      const token = localStorage.getItem('token');
+
+const authConfig = {
+  headers: {
+    Authorization: `Bearer ${token}`
+  }
+};
+
+const [productRes, customerRes, salesRes] = await Promise.all([
+  axios.get(`${API_URL}/products/${shopId}`, authConfig),
+  axios.get(`${API_URL}/customers/${shopId}`, authConfig),
+  axios.get(`${API_URL}/sales/${shopId}`, authConfig)
+]);
 
       setProducts(productRes.data.map(product => ({
         ...product,
@@ -196,7 +234,7 @@ const StaffDashboard = () => {
     );
 
     if (!found) {
-      alert('Is code ki product is dukan mein nahi mili!');
+      showNotice('Is code ki product is dukan mein nahi mili!');
       return;
     }
 
@@ -207,7 +245,7 @@ const StaffDashboard = () => {
   // Add Product to Cart
   const addProductToBill = (product) => {
     if (product.stock <= 0) {
-      alert('This product is out of stock!');
+      showNotice('This product is out of stock!');
       return;
     }
 
@@ -217,7 +255,7 @@ const StaffDashboard = () => {
 
     if (existing) {
       if (existing.qty >= product.stock) {
-        alert('Available stock se zyada quantity add nahi kar sakte!');
+       showNotice('Available stock se zyada quantity add nahi kar sakte!');
         return;
       }
 
@@ -246,7 +284,7 @@ const StaffDashboard = () => {
           const newQty = item.qty + delta;
 
           if (newQty > item.stock) {
-            alert('Available stock se zyada quantity nahi ho sakti!');
+            showNotice('Available stock se zyada quantity nahi ho sakti!');
             return item;
           }
 
@@ -265,12 +303,12 @@ const StaffDashboard = () => {
   // Complete Bill and Save to MongoDB
   const handleCompleteBill = async () => {
     if (billCart.length === 0) {
-      alert('Please add products to the bill first!');
+      showNotice('Please add products to the bill first!');
       return;
     }
 
     if (paymentMode === 'khata' && selectedCustomerId === 'walk-in') {
-      alert('Udhar bill ke liye customer select karna zaroori hai!');
+      showNotice('Udhar bill ke liye customer select karna zaroori hai!');
       return;
     }
 
@@ -279,7 +317,7 @@ const StaffDashboard = () => {
     );
 
     if (paymentMode === 'khata' && !selectedCustomer) {
-      alert('Selected customer not found!');
+      showNotice('Selected customer not found!');
       return;
     }
 
@@ -310,10 +348,17 @@ const StaffDashboard = () => {
         createdByRole: 'Staff'
       };
 
-      const response = await axios.post(
-        `${API_URL}/sales`,
-        saleData
-      );
+      const token = localStorage.getItem('token');
+
+const response = await axios.post(
+  `${API_URL}/sales`,
+  saleData,
+  {
+    headers: {
+      Authorization: `Bearer ${token}`
+    }
+  }
+);
 
       const savedSale = response.data;
 
@@ -333,19 +378,19 @@ const StaffDashboard = () => {
       setSelectedCustomerId('walk-in');
       setPaymentMode('cash');
 
-      alert(
-        `Bill Successfully Saved!\nInvoice: ${savedSale.invoiceNumber}\nTotal: Rs. ${billTotal.toLocaleString()}`
-      );
+      showNotice(
+  `Bill Successfully Saved! Invoice: ${savedSale.invoiceNumber} | Total: Rs. ${billTotal.toLocaleString()}`,
+  'success'
+);
 
       await refreshDashboardData();
 
     } catch (err) {
       console.error('Billing error:', err);
 
-      alert(
-        err.response?.data?.message ||
-        'Bill save nahi ho saka. Please backend check karein.'
-      );
+      showNotice(
+  error.response?.data?.message || 'Bill save nahi ho saka. Please try again.'
+);
     } finally {
       setSubmitting(false);
     }
@@ -493,6 +538,26 @@ const StaffDashboard = () => {
 
         {/* Body Container */}
         <div className="p-6 lg:p-10 space-y-6 max-w-7xl mx-auto w-full">
+          {notice.message && (
+  <div
+    className={`flex items-center justify-between gap-3 p-4 rounded-xl border text-sm font-medium ${
+      notice.type === 'success'
+        ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+        : 'bg-red-50 border-red-200 text-red-700'
+    }`}
+  >
+    <span>{notice.message}</span>
+
+    <button
+      type="button"
+      onClick={() => setNotice({ type: '', message: '' })}
+      className="font-bold text-lg px-2"
+      aria-label="Close notification"
+    >
+      ×
+    </button>
+  </div>
+)}
 
           {/* TAB 1: POS BILLING */}
           {activeTab === 'billing' && (
