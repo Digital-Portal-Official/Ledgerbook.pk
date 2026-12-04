@@ -16,16 +16,17 @@ const generateShopId = () => {
   return `SHOP-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
 };
 
-// Generate JWT Token
-const generateToken = (user) => {
+// Generate JWT Token with { id, role, shopId }
+const generateToken = ({ id, role, shopId = null }) => {
   if (!process.env.JWT_SECRET) {
     throw new Error('JWT_SECRET is missing in environment variables.');
   }
 
   return jwt.sign(
     {
-      id: user._id,
-      role: user.role
+      id,
+      role,
+      shopId
     },
     process.env.JWT_SECRET,
     {
@@ -179,7 +180,14 @@ if (!normalizedMobile) {
       await createdUser.save();
     }
 
-    const token = generateToken(createdUser);
+    const shopId = createdShop ? createdShop.shopId : null;
+    const shopName = createdShop ? createdShop.shopName : null;
+
+    const token = generateToken({
+      id: createdUser._id,
+      role: createdUser.role,
+      shopId
+    });
 
     return res.status(201).json({
       success: true,
@@ -188,9 +196,11 @@ if (!normalizedMobile) {
       user: {
         id: createdUser._id,
         fullName: createdUser.fullName,
+        name: createdUser.fullName,
         mobile: createdUser.mobile,
         role: createdUser.role,
-        shopId: createdUser.shopId
+        shopId,
+        shopName
       }
     });
 
@@ -268,7 +278,26 @@ router.post('/login', async (req, res) => {
         });
       }
 
-      const token = generateToken(user);
+      let shopId = null;
+      let shopName = null;
+      let jwtShopId = null;
+
+      if (user.role === 'Dukandaar') {
+        const shop = await Shop.findOne({ ownerId: user._id });
+        shopId = shop ? shop.shopId : user.shopId || null;
+        shopName = shop ? shop.shopName : null;
+        jwtShopId = shopId;
+      } else if (user.role === 'Customer') {
+        shopId = null;
+        shopName = null;
+        jwtShopId = null;
+      }
+
+      const token = generateToken({
+        id: user._id,
+        role: user.role,
+        shopId: jwtShopId
+      });
 
       return res.status(200).json({
         success: true,
@@ -277,9 +306,11 @@ router.post('/login', async (req, res) => {
         user: {
           id: user._id,
           fullName: user.fullName,
+          name: user.fullName,
           mobile: user.mobile,
           role: user.role,
-          shopId: user.shopId
+          shopId,
+          shopName
         }
       });
     }
@@ -306,8 +337,14 @@ router.post('/login', async (req, res) => {
       });
     }
           
+    const staffShop = await Shop.findOne({ shopId: staff.shopId }).select('shopName');
+
     // 4. Generate Staff JWT
-    const token = generateToken(staff);
+    const token = generateToken({
+      id: staff._id,
+      role: staff.role,
+      shopId: staff.shopId
+    });
 
     return res.status(200).json({
       success: true,
@@ -315,11 +352,12 @@ router.post('/login', async (req, res) => {
       token,
       user: {
         id: staff._id,
-        name: staff.name,
         fullName: staff.name,
+        name: staff.name,
         mobile: staff.phone,
         role: staff.role,
-        shopId: staff.shopId
+        shopId: staff.shopId,
+        shopName: staffShop ? staffShop.shopName : null
       }
     });
 
