@@ -46,4 +46,6 @@ const shopSchema = new mongoose.Schema(
   }
 );
 
+shopSchema.index({ shopName: 1 });
+
 module.exports = mongoose.model('Shop', shopSchema);
