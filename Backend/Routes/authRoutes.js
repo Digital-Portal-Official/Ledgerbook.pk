@@ -7,6 +7,9 @@ const router = express.Router();
 const User = require('../Models/User');
 const Shop = require('../Models/Shop');
 const Staff = require('../Models/Staff');
+const normalizePakistanMobile = require('../Utils/Phone');
+const { validatePassword } = require('../Utils/passwordPolicy');
+const MobileRegistry = require('../Models/MobileRegistry');
 
 // Generate a unique Shop ID
 const generateShopId = () => {
@@ -37,6 +40,9 @@ const generateToken = (user) => {
 
 router.post('/register', async (req, res) => {
   let createdUser = null;
+  let createdShop = null;
+  let registryCreated = false;
+  let registryMobile = null;
 
   try {
     const {
@@ -74,20 +80,23 @@ router.post('/register', async (req, res) => {
     }
 
     // Validate Pakistani mobile number
-const mobileRegex = /^\+923\d{9}$/;
+const normalizedMobile = normalizePakistanMobile(mobile);
 
-if (!mobileRegex.test(mobile)) {
+if (!normalizedMobile) {
   return res.status(400).json({
     success: false,
     message: 'Please enter a valid Pakistani mobile number.'
   });
 }
 
-    // Validate password
-    if (typeof password !== 'string' || password.length < 8) {
+    // Validate password using shared policy
+    const passwordCheck = validatePassword(password);
+    if (!passwordCheck.valid) {
       return res.status(400).json({
         success: false,
-        message: 'Password must contain at least 8 characters.'
+        errorKey: passwordCheck.errorKey,
+        errors: { password: passwordCheck.errorKey },
+        message: passwordCheck.message
       });
     }
 
@@ -114,39 +123,56 @@ if (!mobileRegex.test(mobile)) {
       }
     }
 
-    // Check existing mobile number
-    const existingUser = await User.findOne({ mobile });
+       // Check existing mobile number in User and Staff collections
+    const existingUser = await User.findOne({
+      mobile: normalizedMobile
+    });
 
-    if (existingUser) {
+    const existingStaff = await Staff.findOne({
+      phone: normalizedMobile
+    });
+
+    if (existingUser || existingStaff) {
       return res.status(409).json({
         success: false,
         message: 'This mobile number is already registered.'
       });
     }
 
-    // Create user account
+    // Create new user object
     const newUser = new User({
       fullName: fullName.trim(),
-      mobile,
+      mobile: normalizedMobile,
       password,
       role,
       shopId: null
     });
 
+    // Reserve mobile number in shared registry
+    await MobileRegistry.create({
+      mobile: normalizedMobile,
+      accountType: role,
+      accountId: newUser._id
+    });
+
+    registryCreated = true;
+    registryMobile = normalizedMobile;
+
+    // Save user account
     createdUser = await newUser.save();
 
     // Create separate shop for shopkeeper
     if (role === 'Dukandaar') {
       const shopId = generateShopId();
 
-      await Shop.create({
+           createdShop = await Shop.create({
         shopId,
         ownerId: createdUser._id,
         shopName: businessName.trim(),
         ownerName: fullName.trim(),
-        phone: mobile,
+        phone: normalizedMobile,
         shopType: shopType.trim()
-      });
+      }); 
 
       // Connect owner account with their shop
       createdUser.shopId = shopId;
@@ -168,10 +194,23 @@ if (!mobileRegex.test(mobile)) {
       }
     });
 
-  } catch (error) {
-    // Roll back newly created account if shop creation fails
+   } catch (error) {
+
+    // Remove shop if registration fails
+    if (createdShop) {
+      await Shop.findByIdAndDelete(createdShop._id).catch(() => {});
+    }
+
+    // Remove user account if registration fails
     if (createdUser) {
       await User.findByIdAndDelete(createdUser._id).catch(() => {});
+    }
+
+    // Release reserved mobile number if registration fails
+    if (registryCreated && registryMobile) {
+      await MobileRegistry.deleteOne({
+        mobile: registryMobile
+      }).catch(() => {});
     }
 
     console.error('Registration Error:', error.message);
@@ -187,7 +226,7 @@ if (!mobileRegex.test(mobile)) {
       success: false,
       message: 'Registration failed. Please try again.'
     });
-  }
+   }
 });
 
 // ==========================================
@@ -205,9 +244,19 @@ router.post('/login', async (req, res) => {
         message: 'Mobile number and password are required.'
       });
     }
+        const normalizedMobile = normalizePakistanMobile(mobile);
+
+    if (!normalizedMobile) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please enter a valid Pakistani mobile number.'
+      });
+    }
 
     // 1. First check Owner / Customer
-    const user = await User.findOne({ mobile }).select('+password');
+   const user = await User.findOne({
+     mobile: normalizedMobile,
+   }).select("+password");
 
     if (user) {
       const isPasswordCorrect = await user.comparePassword(password);
@@ -215,7 +264,7 @@ router.post('/login', async (req, res) => {
       if (!isPasswordCorrect) {
         return res.status(401).json({
           success: false,
-          message: 'Invalid mobile number or password.'
+         message: 'Incorrect password. Please try again.'
         });
       }
 
@@ -237,15 +286,15 @@ router.post('/login', async (req, res) => {
 
     // 2. If not found, check Staff collection
     const staff = await Staff.findOne({
-      phone: mobile
+      phone: normalizedMobile
     }).select('+password');
 
-    if (!staff) {
-      return res.status(401).json({
-        success: false,
-        message: 'Invalid mobile number or password.'
-      });
-    }
+   if (!staff) {
+  return res.status(404).json({
+    success: false,
+    message: 'This mobile number is not registered. Please sign up first.'
+  });
+}
 
     // 3. Verify Staff password
     const isPasswordCorrect = await staff.comparePassword(password);
@@ -253,7 +302,7 @@ router.post('/login', async (req, res) => {
     if (!isPasswordCorrect) {
       return res.status(401).json({
         success: false,
-        message: 'Invalid mobile number or password.'
+        message: 'Incorrect password. Please try again.'
       });
     }
           
